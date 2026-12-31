@@ -19,6 +19,13 @@ export class ScrobbleController {
     private readonly accepted: AcceptedReport = () => undefined,
   ) {}
 
+  /** Continues a play that the car reported on while the app was closed. */
+  resume(listenedSeconds: number, completed: boolean): void {
+    this.listenedSeconds = listenedSeconds;
+    this.nowPlayingSent = true;
+    this.completed = completed;
+  }
+
   playing(nowMilliseconds: number): void {
     if (this.playingSince == null) this.playingSince = nowMilliseconds;
     if (!this.nowPlayingSent) {

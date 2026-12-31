@@ -20,6 +20,7 @@ use super::{
 };
 
 const ARTIST_ALBUM_FETCH_CONCURRENCY: usize = 4;
+const PLAYLIST_APPEND_CHUNK: usize = 50;
 
 #[derive(Clone)]
 pub struct NavidromeClient {
@@ -57,7 +58,14 @@ impl NavidromeClient {
                 attempt.error("cross-origin redirect rejected")
             }
         });
-        let http = reqwest::Client::builder()
+        let builder = reqwest::Client::builder();
+        // A phone changes networks: give up on connections that belonged to the
+        // last one instead of waiting on them.
+        #[cfg(target_os = "android")]
+        let builder = builder
+            .tcp_user_timeout(Duration::from_secs(10))
+            .pool_idle_timeout(Duration::from_secs(30));
+        let http = builder
             .connect_timeout(Duration::from_secs(8))
             .timeout(request_timeout)
             .redirect(policy)
@@ -137,18 +145,36 @@ impl NavidromeClient {
             "alphabeticalByName",
             "alphabeticalByArtist",
             "highest",
-            "byYear",
-            "byGenre",
         ];
         if !ALLOWED_TYPES.contains(&list_type) {
             return Err(AppError::invalid_input("The album view is not supported."));
         }
+        self.album_list(&[("type", list_type)], size, offset).await
+    }
+
+    pub async fn get_albums_by_genre(
+        &self,
+        genre: &str,
+        size: u32,
+        offset: u32,
+    ) -> AppResult<Vec<AlbumSummary>> {
+        validate_genre(genre)?;
+        self.album_list(&[("type", "byGenre"), ("genre", genre)], size, offset)
+            .await
+    }
+
+    async fn album_list(
+        &self,
+        filter: &[(&str, &str)],
+        size: u32,
+        offset: u32,
+    ) -> AppResult<Vec<AlbumSummary>> {
         let size = size.clamp(1, 100).to_string();
         let offset = offset.to_string();
         let root = self
             .request_json_retry(
                 "getAlbumList2",
-                &[("type", list_type), ("size", &size), ("offset", &offset)],
+                &[filter, &[("size", &size), ("offset", &offset)]].concat(),
             )
             .await?;
         let album_list = require_payload(&root, "albumList2")?;
@@ -271,9 +297,7 @@ impl NavidromeClient {
         count: u32,
         offset: u32,
     ) -> AppResult<Vec<super::models::Song>> {
-        if genre.trim().is_empty() || genre.len() > 200 || genre.chars().any(char::is_control) {
-            return Err(AppError::invalid_input("The genre is invalid."));
-        }
+        validate_genre(genre)?;
         let count = count.clamp(1, 500).to_string();
         let offset = offset.to_string();
         let root = self
@@ -400,6 +424,44 @@ impl NavidromeClient {
         let root = self.request_json("createPlaylist", &query).await?;
         serde_json::from_value(require_payload(&root, "playlist")?.clone())
             .map_err(|_| malformed("The server returned malformed playlist details."))
+    }
+
+    /// Appends tracks without resending the playlist, so long playlists stay
+    /// within proxy URL limits and concurrent edits are not overwritten.
+    pub async fn add_to_playlist(&self, playlist_id: &str, song_ids: &[String]) -> AppResult<()> {
+        validate_id(playlist_id)?;
+        for id in song_ids {
+            validate_id(id)?;
+        }
+        for chunk in song_ids.chunks(PLAYLIST_APPEND_CHUNK) {
+            let mut query = vec![("playlistId", playlist_id)];
+            query.extend(chunk.iter().map(|id| ("songIdToAdd", id.as_str())));
+            self.request_json("updatePlaylist", &query).await?;
+        }
+        Ok(())
+    }
+
+    /// Removes one entry by position, after checking that the position still
+    /// holds the expected track.
+    pub async fn remove_from_playlist(
+        &self,
+        playlist_id: &str,
+        index: usize,
+        song_id: &str,
+    ) -> AppResult<()> {
+        let playlist = self.get_playlist(playlist_id).await?;
+        if playlist.songs.get(index).map(|song| song.id.as_str()) != Some(song_id) {
+            return Err(AppError::invalid_input(
+                "This playlist changed on the server. Reopen it and try again.",
+            ));
+        }
+        let index = index.to_string();
+        self.request_json(
+            "updatePlaylist",
+            &[("playlistId", playlist_id), ("songIndexToRemove", &index)],
+        )
+        .await?;
+        Ok(())
     }
 
     pub async fn delete_playlist(&self, playlist_id: &str) -> AppResult<()> {
@@ -536,6 +598,13 @@ impl NavidromeClient {
         url.set_query(None);
         Ok(url)
     }
+}
+
+fn validate_genre(genre: &str) -> AppResult<()> {
+    if genre.trim().is_empty() || genre.len() > 200 || genre.chars().any(char::is_control) {
+        return Err(AppError::invalid_input("The genre is invalid."));
+    }
+    Ok(())
 }
 
 fn validate_id(id: &str) -> AppResult<()> {

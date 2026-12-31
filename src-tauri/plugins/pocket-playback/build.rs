@@ -13,6 +13,9 @@ const COMMANDS: &[&str] = &[
     "set_repeat_mode",
     "set_spectrum_enabled",
     "stop",
+    "set_system_bars",
+    "set_button_state",
+    "action_failed",
 ];
 
 fn main() {

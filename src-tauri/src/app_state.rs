@@ -1,44 +1,35 @@
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use tokio::sync::RwLock;
 
 use crate::{
-    credentials::CredentialStore,
-    library_index::LibraryIndex,
-    local_data::LocalDatabase,
-    media_proxy::{ProxyHandle, SharedClient},
-    navidrome::NavidromeClient,
-    profile::SafeProfile,
-    scrobble::ScrobbleRegistry,
+    credentials::CredentialStore, library_index::LibraryIndex, local_data::LocalDatabase,
+    media_proxy::SharedClient, navidrome::NavidromeClient, profile::SafeProfile,
+    scrobble::ScrobbleRegistry, session_core::SessionCore,
 };
 
 pub struct AppState {
     pub credentials: Arc<dyn CredentialStore>,
     pub active_client: SharedClient,
-    pub active_profile: RwLock<Option<SafeProfile>>,
+    pub active_profile: Arc<RwLock<Option<SafeProfile>>>,
     pub scrobbles: Arc<ScrobbleRegistry>,
     pub library_index: Arc<LibraryIndex>,
     pub database: Arc<LocalDatabase>,
     pub proxy_base_url: String,
-    proxy: Mutex<Option<ProxyHandle>>,
+    core: Arc<SessionCore>,
 }
 
 impl AppState {
-    pub fn new(
-        credentials: Arc<dyn CredentialStore>,
-        active_client: SharedClient,
-        proxy: ProxyHandle,
-        database: Arc<LocalDatabase>,
-    ) -> Self {
+    pub fn new(credentials: Arc<dyn CredentialStore>, core: Arc<SessionCore>) -> Self {
         Self {
             credentials,
-            active_client,
-            active_profile: RwLock::new(None),
-            scrobbles: ScrobbleRegistry::new(),
-            library_index: Arc::new(LibraryIndex::new(database.clone())),
-            database,
-            proxy_base_url: proxy.base_url.clone(),
-            proxy: Mutex::new(Some(proxy)),
+            active_client: core.active_client.clone(),
+            active_profile: core.library.active_profile.clone(),
+            scrobbles: core.scrobbles.clone(),
+            library_index: core.library.library_index.clone(),
+            database: core.library.database.clone(),
+            proxy_base_url: core.proxy_base_url.clone(),
+            core,
         }
     }
 
@@ -47,24 +38,14 @@ impl AppState {
     }
 
     pub async fn set_session(&self, client: NavidromeClient, profile: SafeProfile) {
-        self.library_index.clear().await;
-        let _ = self.library_index.activate(&profile.profile_id).await;
-        *self.active_client.write().await = Some(client);
-        *self.active_profile.write().await = Some(profile);
+        self.core.set_session(client, profile).await;
     }
 
     pub async fn clear_session(&self) {
-        *self.active_client.write().await = None;
-        *self.active_profile.write().await = None;
-        self.scrobbles.clear().await;
-        self.library_index.clear().await;
+        self.core.clear_session().await;
     }
 
     pub fn shutdown_proxy(&self) {
-        if let Ok(mut guard) = self.proxy.lock()
-            && let Some(mut proxy) = guard.take()
-        {
-            proxy.shutdown();
-        }
+        self.core.shutdown_proxy();
     }
 }

@@ -1,0 +1,94 @@
+.touch-tracks-sort {
+  display: flex;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+.touch-tracks-sort select,
+.touch-tracks-sort button {
+  min-height: 44px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text-muted);
+}
+.touch-tracks-sort select {
+  padding: 0 var(--space-3);
+}
+.touch-tracks-sort button {
+  width: 48px;
+  display: grid;
+  padding: 0;
+  place-items: center;
+}
+.touch-tracks-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.touch-tracks-list li {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid color-mix(in srgb, var(--border), transparent 40%);
+  /* Long lists: skip layout and paint for rows that are off screen. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 64px;
+}
+.touch-track-main {
+  min-width: 0;
+  min-height: 64px;
+  display: grid;
+  flex: 1;
+  gap: 3px;
+  align-content: center;
+  padding: var(--space-2) var(--space-2) var(--space-2) 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  text-align: left;
+}
+.touch-track-main strong {
+  display: -webkit-box;
+  overflow: hidden;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.touch-track-main > span {
+  min-width: 0;
+  display: flex;
+  gap: var(--space-2);
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+.touch-track-main > span > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.touch-track-main time {
+  flex: 0 0 auto;
+  font-variant-numeric: tabular-nums;
+}
+.touch-tracks-list .is-current strong {
+  color: var(--accent-strong);
+}
+.touch-track-button {
+  width: 44px;
+  height: 56px;
+  display: grid;
+  flex: 0 0 auto;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.touch-track-button:active,
+.touch-track-main:active {
+  background: var(--surface-hover);
+}

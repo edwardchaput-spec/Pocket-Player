@@ -18,6 +18,48 @@
             </intent-filter>
         </service>
 
+        <!-- The home screen widget. The system may update a non-exported receiver. -->
+        <receiver
+            android:name=".NowPlayingWidget"
+            android:exported="false"
+            android:label="@string/pocket_widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/pocket_widget_info" />
+        </receiver>
+
+        <!--
+          Merges into the app's own launcher activity. Google Assistant and
+          Android Auto treat only apps that answer this intent as music apps
+          that can be asked for by voice.
+        -->
+        <activity android:name="com.burtonsvilla.pocketplayer.MainActivity">
+            <intent-filter>
+                <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <!--
+          Cover art for Android Auto and system media controls. The provider
+          itself refuses every other caller.
+        -->
+        <provider
+            android:name=".ArtworkProvider"
+            android:authorities="${applicationId}.artwork"
+            android:exported="true" />
+
+        <!-- Android Auto branding, where the car honours it. -->
+        <meta-data
+            android:name="com.google.android.gms.car.application.theme"
+            android:resource="@style/PocketCarTheme" />
+        <meta-data
+            android:name="androidx.car.app.TintableAttributionIcon"
+            android:resource="@drawable/pocket_notification" />
+
         <!-- Declares an Android Auto media app. -->
         <meta-data
             android:name="com.google.android.gms.car.application"

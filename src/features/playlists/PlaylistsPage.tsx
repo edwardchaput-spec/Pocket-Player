@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom';
 import { EmptyState, ErrorState, PageHeader } from '../../components/AsyncState';
 import { createPlaylist, getPlaylists } from '../../lib/tauri/library';
 import { Session } from '../../lib/tauri/types';
+import { countOf } from '../../lib/format';
 
 export function PlaylistsPage({ session }: { session: Session }) {
   const [name, setName] = useState('');
@@ -73,7 +74,8 @@ export function PlaylistsPage({ session }: { session: Session }) {
               <div>
                 <strong>{playlist.name}</strong>
                 <small>
-                  {playlist.songCount ?? 0} tracks · {Math.round((playlist.duration ?? 0) / 60)} min
+                  {countOf(playlist.songCount ?? 0, 'track')} ·{' '}
+                  {Math.round((playlist.duration ?? 0) / 60)} min
                 </small>
                 {playlist.comment && <p>{playlist.comment}</p>}
               </div>

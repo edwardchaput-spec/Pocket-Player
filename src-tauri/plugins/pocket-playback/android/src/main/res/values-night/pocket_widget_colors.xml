@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Matches the app's dark theme in src/styles/global.css. -->
+<resources>
+    <color name="pocket_widget_surface">#1C1915</color>
+    <color name="pocket_widget_text">#F0E8DA</color>
+    <color name="pocket_widget_text_muted">#A99D8B</color>
+    <color name="pocket_widget_accent">#E0783A</color>
+    <color name="pocket_widget_on_accent">#1A120B</color>
+</resources>

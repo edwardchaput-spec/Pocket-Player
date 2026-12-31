@@ -55,6 +55,13 @@ export const getGenres = () => invokeParsed('genres', z.array(genreSchema));
 export const getSongsByGenre = (genre: string, count: number, offset: number) =>
   invokeParsed('songs_by_genre', z.array(songSchema), { genre, count, offset });
 
+export const getAlbumsByGenre = (genre: string, size: number, offset: number) =>
+  invokeParsed('albums_by_genre', z.array(albumSummarySchema), { genre, size, offset });
+
+/** From the local index: the server cannot list albums by mood. */
+export const getAlbumsByTag = (tag: string, size: number, offset: number) =>
+  invokeParsed('albums_by_tag', z.array(albumSummarySchema), { tag, size, offset });
+
 export const getStarred = () => invokeParsed('starred', searchResultsSchema);
 
 export const getLyrics = (songId: string) => invokeParsed('lyrics', lyricsListSchema, { songId });
@@ -89,6 +96,13 @@ export const createPlaylist = (name: string, songIds: string[] = []) =>
 
 export const replacePlaylist = (playlistId: string, name: string | null, songIds: string[]) =>
   invokeParsed('replace_playlist', playlistDetailSchema, { playlistId, name, songIds });
+
+/** Appends tracks; the rest of the playlist is left untouched. */
+export const addToPlaylist = (playlistId: string, songIds: string[]) =>
+  invokeVoid('add_to_playlist', { playlistId, songIds });
+
+export const removeFromPlaylist = (playlistId: string, index: number, songId: string) =>
+  invokeVoid('remove_from_playlist', { playlistId, index, songId });
 
 export const deletePlaylist = (playlistId: string) => invokeVoid('delete_playlist', { playlistId });
 

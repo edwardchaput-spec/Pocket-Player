@@ -12,7 +12,10 @@ import {
   getStarred,
 } from '../../lib/tauri/library';
 import { AppError, HomeSection, Session } from '../../lib/tauri/types';
+import { useCompactLayout } from '../../lib/useCompactLayout';
+import { albumViewPath } from '../albums/albumViews';
 import { usePlaybackStore } from '../player/playbackStore';
+import { countOf } from '../../lib/format';
 
 const PAGE_SIZE = 24;
 
@@ -28,7 +31,8 @@ export function HomePage({
   loadFavourites?: typeof getStarred;
 }) {
   const query = useInfiniteQuery({
-    queryKey: ['profile', session.profile.profileId, 'albums', 'newest'],
+    // Separate from the Albums page, whose pages have another size.
+    queryKey: ['profile', session.profile.profileId, 'home-albums', 'newest'],
     initialPageParam: 0,
     queryFn: ({ pageParam }) => loadAlbums(PAGE_SIZE, pageParam),
     getNextPageParam: (lastPage, pages) =>
@@ -59,7 +63,11 @@ export function HomePage({
     enabled:
       playback.homeSections.includes('pinnedPlaylists') && playback.pinnedPlaylistIds.length > 0,
   });
-  const albums = query.data?.pages.flat() ?? [];
+  // Phones show each album section as a short swipeable row. An endless first
+  // section would push everything after it out of reach.
+  const compact = useCompactLayout();
+  const loadedAlbums = query.data?.pages.flat() ?? [];
+  const albums = compact ? loadedAlbums.slice(0, 12) : loadedAlbums;
   const { fetchNextPage, hasNextPage, isFetchingNextPage } = query;
   const loadMoreRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -75,7 +83,7 @@ export function HomePage({
     );
     observer.observe(element);
     return () => observer.disconnect();
-  }, [fetchNextPage, hasNextPage, isFetchingNextPage]);
+  }, [compact, fetchNextPage, hasNextPage, isFetchingNextPage]);
   const sectionOrder = (section: (typeof playback.homeSections)[number]) =>
     playback.homeSections.indexOf(section);
 
@@ -93,7 +101,9 @@ export function HomePage({
           <section className="home-section" style={{ order: sectionOrder('newest') }}>
             <header>
               <h2>Recently added</h2>
-              <Link to="/albums">View all</Link>
+              <Link to={albumViewPath('newest')} aria-label="View all recently added">
+                View all
+              </Link>
             </header>
             {query.isPending ? (
               <LoadingCards />
@@ -107,7 +117,7 @@ export function HomePage({
             ) : (
               <>
                 <AlbumGrid albums={albums} proxyBaseUrl={session.proxyBaseUrl} />
-                {hasNextPage && (
+                {hasNextPage && !compact && (
                   <div ref={loadMoreRef} className="infinite-scroll-status" aria-live="polite">
                     {isFetchingNextPage ? 'Loading more albums…' : null}
                   </div>
@@ -136,7 +146,9 @@ export function HomePage({
             <section key={type} className="home-section" style={{ order: sectionOrder(sectionId) }}>
               <header>
                 <h2>{title}</h2>
-                <Link to="/albums">View all</Link>
+                <Link to={albumViewPath(type)} aria-label={`View all ${title.toLowerCase()}`}>
+                  View all
+                </Link>
               </header>
               {section.isPending ? (
                 <div className="state-panel">
@@ -159,7 +171,9 @@ export function HomePage({
           <section className="home-section" style={{ order: sectionOrder('favouriteTracks') }}>
             <header>
               <h2>Favourite tracks</h2>
-              <Link to="/tracks">View tracks</Link>
+              <Link to="/tracks/favourites" aria-label="View all favourite tracks">
+                View all
+              </Link>
             </header>
             {favourites.isPending ? (
               <div className="state-panel">Loading favourites…</div>
@@ -209,7 +223,7 @@ export function HomePage({
                       to={`/playlists/${encodeURIComponent(playlist.id)}`}
                     >
                       <strong>{playlist.name}</strong>
-                      <span className="muted">{playlist.songCount ?? 0} tracks</span>
+                      <span className="muted">{countOf(playlist.songCount ?? 0, 'track')}</span>
                     </Link>
                   ))}
               </div>

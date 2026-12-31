@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { AlbumSummary } from '../lib/tauri/types';
 import { Artwork } from './Artwork';
 import { AlbumLink, ArtistLink } from './LibraryLinks';
+import { countOf } from '../lib/format';
 
 export function AlbumGrid({
   albums,
@@ -26,7 +27,7 @@ export function AlbumGrid({
           <AlbumLink albumId={album.id} name={album.name} className="album-title-link" />
           <ArtistLink artistId={album.artistId} name={album.artist} className="album-artist-link" />
           <small>
-            {[album.year, album.songCount != null ? `${album.songCount} tracks` : null]
+            {[album.year, album.songCount != null ? countOf(album.songCount, 'track') : null]
               .filter(Boolean)
               .join(' · ')}
           </small>

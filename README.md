@@ -208,6 +208,7 @@ docs/decisions/            Architecture decision records
 | [Development guide](DEVELOPMENT.md)              | Windows setup, commands, local data, release checklist, and troubleshooting                    |
 | [Contributing](CONTRIBUTING.md)                  | Change workflow, architectural constraints, and review checklist                               |
 | [Security policy](SECURITY.md)                   | Private reporting guidance and security scope                                                  |
+| [Privacy policy](PRIVACY.md)                     | Draft policy for the Google Play listing: what the app sends and stores                        |
 | [MIT License](LICENSE)                           | Permission to use, modify, and redistribute Pocket Player                                      |
 | [Third-party notices](THIRD_PARTY_NOTICES.md)    | Dependency licensing boundary and binary-release compliance requirements                       |
 

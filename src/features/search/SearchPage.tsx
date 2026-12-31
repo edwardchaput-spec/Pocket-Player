@@ -8,6 +8,7 @@ import { searchLibrary } from '../../lib/tauri/library';
 import { AppError, Session } from '../../lib/tauri/types';
 import { useDebouncedValue } from '../../lib/useDebouncedValue';
 import { usePlaybackStore } from '../player/playbackStore';
+import { countOf } from '../../lib/format';
 
 export function SearchPage({ session }: { session: Session }) {
   const [params] = useSearchParams();
@@ -32,8 +33,12 @@ export function SearchPage({ session }: { session: Session }) {
         </div>
         {results.data && query ? (
           <p>
-            {results.data.artists.length + results.data.albums.length + results.data.songs.length}{' '}
-            matches for “{query}”
+            {countOf(
+              results.data.artists.length + results.data.albums.length + results.data.songs.length,
+              'match',
+              'matches',
+            )}{' '}
+            for “{query}”
           </p>
         ) : null}
       </PageHeader>
@@ -64,7 +69,7 @@ export function SearchPage({ session }: { session: Session }) {
                   >
                     <span aria-hidden="true">♪</span>
                     <strong>{artist.name}</strong>
-                    <small>{artist.albumCount ?? 0} albums</small>
+                    <small>{countOf(artist.albumCount ?? 0, 'album')}</small>
                   </Link>
                 ))}
               </div>

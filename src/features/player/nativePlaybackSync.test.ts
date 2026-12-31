@@ -2,8 +2,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { songsFixture } from '../../test/fixtures';
 import { NativeSpectrumAnalyser } from './nativeAnalyser';
-import { NativePlaybackSync, type NativePlaybackApi } from './nativePlaybackSync';
+import {
+  NativePlaybackSync,
+  type NativeLibraryActions,
+  type NativePlaybackApi,
+} from './nativePlaybackSync';
 import { currentQueueItem, usePlaybackStore } from './playbackStore';
+import { ScrobbleController } from './ScrobbleController';
 
 vi.mock('../../lib/tauri/playback', () => ({
   recordPlaybackEvent: vi.fn(() => Promise.resolve()),
@@ -25,19 +30,30 @@ function fakeApi() {
     setVolume: ok<'setVolume'>(),
     setRepeatMode: ok<'setRepeatMode'>(),
     setSpectrumEnabled: ok<'setSpectrumEnabled'>(),
+    setButtonState: ok<'setButtonState'>(),
+    actionFailed: ok<'actionFailed'>(),
+  };
+}
+
+function fakeLibrary() {
+  return {
+    setFavourite: vi.fn<NativeLibraryActions['setFavourite']>(() => Promise.resolve()),
+    songMix: vi.fn<NativeLibraryActions['songMix']>(() => Promise.resolve([])),
   };
 }
 
 function startSync(api = fakeApi(), analyser = new NativeSpectrumAnalyser()) {
+  const library = fakeLibrary();
   const sync = new NativePlaybackSync({
     api,
+    library,
     store: usePlaybackStore,
     proxyBaseUrl: BASE,
     profileId: 'profile-opaque',
     analyser,
   });
   sync.start();
-  return { sync, api, analyser };
+  return { sync, api, analyser, library };
 }
 
 const state = (overrides: Partial<Record<string, unknown>> = {}) => ({
@@ -73,6 +89,59 @@ describe('NativePlaybackSync', () => {
       mediaId: usePlaybackStore.getState().queue[0]!.occurrenceId,
     });
     expect(api.skipTo).not.toHaveBeenCalled();
+  });
+
+  it('takes over what the car is playing without interrupting it', () => {
+    usePlaybackStore.getState().replaceAndPlay([songsFixture[0]!], 0);
+    const api = fakeApi();
+    const reporter = new ScrobbleController(() => Promise.resolve());
+    const resume = vi.spyOn(reporter, 'resume');
+    const sync = new NativePlaybackSync({
+      api,
+      library: fakeLibrary(),
+      store: usePlaybackStore,
+      proxyBaseUrl: BASE,
+      profileId: 'profile-opaque',
+      analyser: new NativeSpectrumAnalyser(),
+      reporterFactory: () => reporter,
+    });
+    const songs = songsFixture.slice(0, 2);
+    sync.start({
+      songs,
+      index: 1,
+      positionMs: 42_000,
+      playing: true,
+      repeatMode: 'queue',
+      unshuffled: [1, 0],
+      mix: false,
+      playbackSessionId: 'car-session',
+      listenedMs: 40_000,
+      completed: true,
+    });
+
+    const store = usePlaybackStore.getState();
+    expect(store.queue.map((item) => item.track.id)).toEqual(songs.map((song) => song.id));
+    expect(store).toMatchObject({
+      currentIndex: 1,
+      position: 42,
+      status: 'playing',
+      repeatMode: 'queue',
+      shuffleMode: true,
+    });
+    expect(store.unshuffledQueue?.map((item) => item.track.id)).toEqual([
+      songs[1]!.id,
+      songs[0]!.id,
+    ]);
+    expect(currentQueueItem(store)?.playbackSessionId).toBe('car-session');
+    expect(resume).toHaveBeenCalledWith(40, true);
+    expect(api.setQueue).not.toHaveBeenCalled();
+    expect(api.skipTo).not.toHaveBeenCalled();
+    expect(api.pause).not.toHaveBeenCalled();
+    expect(api.stop).not.toHaveBeenCalled();
+
+    // Later queue changes are pushed as usual.
+    store.append([songsFixture[0]!]);
+    expect(api.setQueue).toHaveBeenCalledTimes(1);
   });
 
   it('restores a saved queue without auto-playing', () => {
@@ -125,6 +194,73 @@ describe('NativePlaybackSync', () => {
     expect(store.queue.map((item) => item.track.id)).toEqual(songsFixture.map((song) => song.id));
     expect(api.setQueue).not.toHaveBeenCalled();
     expect(api.skipTo).not.toHaveBeenCalled();
+  });
+
+  it('pushes a car queue back when shuffle reorders it', () => {
+    const { sync, api } = startSync();
+    usePlaybackStore.setState({ shuffleMode: true });
+    sync.handleNativeEvent({ type: 'externalQueue', songs: songsFixture, index: 1 });
+
+    const input = api.setQueue.mock.calls[0]![0];
+    expect(input.items.map((item) => item.mediaId)).toEqual(
+      usePlaybackStore.getState().queue.map((item) => item.occurrenceId),
+    );
+    expect(input.items[input.startIndex]!.songId).toBe(songsFixture[1]!.id);
+  });
+
+  it('toggles a favourite from the car and undoes it when saving fails', async () => {
+    const { sync, api, library } = startSync();
+    const songs = songsFixture.map((song) => ({ ...song, starred: null }));
+    usePlaybackStore.getState().replaceAndPlay(songs, 0);
+    const id = songs[0]!.id;
+
+    sync.handleNativeEvent({ type: 'action', action: 'favourite' });
+    expect(library.setFavourite).toHaveBeenLastCalledWith(id, true);
+    expect(api.setButtonState).toHaveBeenLastCalledWith(
+      expect.objectContaining({ songId: id, favourite: true }),
+    );
+    expect(api.setQueue).toHaveBeenCalledTimes(1);
+
+    library.setFavourite.mockRejectedValueOnce(new Error('offline'));
+    sync.handleNativeEvent({ type: 'action', action: 'favourite' });
+    await vi.waitFor(() => expect(api.actionFailed).toHaveBeenCalledWith('favourite'));
+    expect(currentQueueItem(usePlaybackStore.getState())!.track.starred).toBeTruthy();
+  });
+
+  it('handles shuffle and repeat buttons through the store', () => {
+    const { sync, api } = startSync();
+    usePlaybackStore.getState().replaceAndPlay(songsFixture, 0);
+    const current = currentQueueItem(usePlaybackStore.getState())!.occurrenceId;
+
+    sync.handleNativeEvent({ type: 'action', action: 'shuffle' });
+    expect(api.setButtonState).toHaveBeenLastCalledWith(expect.objectContaining({ shuffle: true }));
+    expect(currentQueueItem(usePlaybackStore.getState())!.occurrenceId).toBe(current);
+    sync.handleNativeEvent({ type: 'action', action: 'repeat' });
+    expect(api.setRepeatMode).toHaveBeenLastCalledWith('queue');
+  });
+
+  it('starts a mix behind the playing track without interrupting it', async () => {
+    const { sync, api, library } = startSync();
+    usePlaybackStore.getState().replaceAndPlay(songsFixture.slice(0, 1), 0);
+    const current = currentQueueItem(usePlaybackStore.getState())!.occurrenceId;
+
+    sync.handleNativeEvent({ type: 'action', action: 'mix' });
+    await vi.waitFor(() => expect(api.actionFailed).toHaveBeenCalledWith('mix'));
+
+    usePlaybackStore.setState({ repeatMode: 'one' });
+    library.songMix.mockResolvedValueOnce(songsFixture);
+    sync.handleNativeEvent({ type: 'action', action: 'mix' });
+    await vi.waitFor(() =>
+      expect(api.setButtonState).toHaveBeenLastCalledWith(expect.objectContaining({ mix: true })),
+    );
+    const store = usePlaybackStore.getState();
+    expect(store.queue.map((item) => item.track.id)).toEqual(songsFixture.map((song) => song.id));
+    expect(currentQueueItem(store)!.occurrenceId).toBe(current);
+    expect(store.repeatMode).toBe('off');
+    expect(api.skipTo).not.toHaveBeenCalled();
+
+    store.replaceAndPlay(songsFixture, 0);
+    expect(api.setButtonState).toHaveBeenLastCalledWith(expect.objectContaining({ mix: false }));
   });
 
   it('applies native timing and status, and ends the queue when native ends', () => {

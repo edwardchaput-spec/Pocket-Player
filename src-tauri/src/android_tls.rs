@@ -6,7 +6,7 @@
 //! every Navidrome request fails. Validation is never relaxed here; this only
 //! connects rustls to Android's own certificate verifier.
 
-use jni::{JavaVM, objects::JObject};
+use jni::{Env, JavaVM, objects::JObject};
 
 pub fn initialize() {
     let Some(context) = tao::platform::android::prelude::main_android_context() else {
@@ -22,7 +22,7 @@ pub fn initialize() {
     let result = vm.attach_current_thread(|env| -> Result<(), jni::errors::Error> {
         // SAFETY: the pointer is the live global Activity reference held by tao.
         let activity = unsafe { JObject::from_raw(env, context.context_jobject.cast()) };
-        rustls_platform_verifier::android::init_with_env(env, activity)
+        initialize_with(env, activity)
     });
     if result.is_err() {
         tracing::error!(
@@ -30,4 +30,10 @@ pub fn initialize() {
             "Android certificate verifier initialization failed"
         );
     }
+}
+
+/// The same, for a process the car started without an activity. Whichever
+/// call comes first wins; later ones change nothing.
+pub fn initialize_with(env: &mut Env<'_>, context: JObject<'_>) -> Result<(), jni::errors::Error> {
+    rustls_platform_verifier::android::init_with_env(env, context)
 }

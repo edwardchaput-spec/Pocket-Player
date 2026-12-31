@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, expect, it, vi } from 'vitest';
@@ -84,6 +84,32 @@ it('keeps typed spaces in multi-word searches', async () => {
 
   expect(search).toHaveValue('dark side');
   await waitFor(() => expect(searchLibrary).toHaveBeenCalledWith('dark side'));
+});
+
+it('never writes stale text back while the keyboard replaces a word', async () => {
+  renderShell('/search?q=beetles');
+  const search = screen.getByRole<HTMLInputElement>('searchbox', {
+    name: 'Search artists, albums, and tracks',
+  });
+  const prototype = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!;
+  const tracked = Object.getOwnPropertyDescriptor(search, 'value')!;
+  const written: string[] = [];
+  Object.defineProperty(search, 'value', {
+    configurable: true,
+    get: () => prototype.get!.call(search) as string,
+    set: (value: string) => {
+      written.push(value);
+      tracked.set!.call(search, value);
+    },
+  });
+
+  // An Android correction replaces the whole word in one input event.
+  prototype.set!.call(search, 'beatles');
+  fireEvent.input(search);
+
+  await waitFor(() => expect(searchLibrary).toHaveBeenCalledWith('beatles'));
+  expect(written).not.toContain('beetles');
+  expect(search).toHaveValue('beatles');
 });
 
 it('hydrates the integrated search from a direct results link', () => {
@@ -184,11 +210,11 @@ it('offers five compact destinations and marks the Library hub active on library
   const primary = screen.getByRole('navigation', { name: 'Primary' });
   const links = within(primary).getAllByRole('link');
   expect(links.map((link) => link.textContent)).toEqual([
-    '◇Home',
-    '⌕Search',
-    '▣Library',
-    '≡Playlists',
-    '⋯More',
+    'Home',
+    'Search',
+    'Library',
+    'Playlists',
+    'More',
   ]);
   expect(within(primary).getByRole('link', { name: /Library/ })).toHaveAttribute(
     'aria-current',

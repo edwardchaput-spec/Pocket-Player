@@ -1,0 +1,17 @@
+// Applied to the generated app project by scripts/Build-AndroidRelease.ps1.
+// The passwords exist only in that script's process: never store them in a file.
+def env = System.getenv()
+
+if (env['POCKET_PLAYER_KEYSTORE']) {
+    android {
+        signingConfigs {
+            pocketPlayerUpload {
+                storeFile file(env['POCKET_PLAYER_KEYSTORE'])
+                storePassword env['POCKET_PLAYER_KEYSTORE_PASSWORD']
+                keyAlias env['POCKET_PLAYER_KEY_ALIAS']
+                keyPassword env['POCKET_PLAYER_KEYSTORE_PASSWORD']
+            }
+        }
+        buildTypes.release.signingConfig signingConfigs.pocketPlayerUpload
+    }
+}

@@ -29,6 +29,6 @@ Android kept the Navidrome password only in process memory, so every app restart
 ## Consequences
 
 - Opening the app restores the session without a password prompt.
-- Android Auto still needs the app process to be running with a session. A cold Auto start without the app's UI does not yet restore the session (see ADR-011).
+- Android Auto can sign in while the phone app is closed. The media service then reads the password from this store in process and hands it straight to Rust ([ADR-013](ADR-013-car-start-without-the-app.md)).
 - Android Auto Backup may copy the ciphertext, but the key never leaves the original device, so a restored copy fails to decrypt, is discarded, and asks the user to sign in.
 - The Kotlin store needs device testing: sign in with **Remember login**, force-stop the app, reopen it, then sign out and confirm the next launch asks for the password.

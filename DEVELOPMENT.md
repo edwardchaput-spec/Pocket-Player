@@ -2,7 +2,7 @@
 
 Pocket Player is built and run directly on Windows. It connects to an existing Navidrome server; no Docker, VM, LXC, remote SSH host, or server-side component is used.
 
-This guide documents the reproducible Windows workflow and the Android technical-preview build. Android device-matrix validation and signing are not yet a supported release workflow.
+This guide documents the reproducible Windows workflow and the Android technical-preview build. Android signing for Google Play is scripted, but validation across a range of devices is still outstanding.
 
 ## Windows prerequisites
 
@@ -83,6 +83,14 @@ Generate the Gradle project once. `src-tauri/gen/` is gitignored; all Android-sp
 npx tauri android init --ci
 ```
 
+A newly generated project has Tauri's placeholder icon. Apply the app icon, which also rebuilds every size under `src-tauri/icons` from the SVG sources named in `icon-manifest.json`:
+
+```powershell
+npm.cmd run icons
+```
+
+Tauri writes the Android sizes into the generated project when it exists. After changing the artwork, copy its `mipmap-*` folders to `src-tauri/icons/android` as well.
+
 Build a debug APK for 64-bit ARM phones:
 
 ```powershell
@@ -94,10 +102,18 @@ Device checks to perform before calling an Android build validated:
 1. Playback continues with the screen off and the app in the background; the media notification and lock-screen controls work.
 2. Bluetooth headset buttons and unplugging headphones (playback pauses) behave correctly.
 3. Visualisers on Now Playing react to the music, and no spectrum traffic runs when they are off screen.
-4. Android Auto, checked with the Desktop Head Unit (`$env:ANDROID_HOME\extras\google\auto\desktop-head-unit.exe`) after enabling developer mode in the Android Auto app: the browse tree, search, track selection, and transport controls all work.
+4. Android Auto, checked with the Desktop Head Unit (`$env:ANDROID_HOME\extras\google\auto\desktop-head-unit.exe`) after enabling developer mode in the Android Auto app: the browse tree, search, track selection, and transport controls all work, covers load, and the favourite, shuffle, repeat, and mix buttons still respond after the phone screen has been off for five minutes.
 5. HTTPS to the Navidrome server works on a release build. This exercises the Android certificate verifier and the cleartext rule that admits only `127.0.0.1`.
 
-Android remembers passwords in the Keystore-backed store (ADR-012), so opening the app restores the session. Android Auto still has a library only while the app process has a signed-in session.
+6. The home screen widget follows track changes and play state, its buttons work with the app in the background, and it returns to its idle state when the app is swiped away while paused.
+
+Android remembers passwords in the Keystore-backed store (ADR-012), so opening the app restores the session. Android Auto can use the same login while the app is closed (ADR-013). To check that, sign in with **Remember login**, run `adb shell am force-stop com.burtonsvilla.pocketplayer`, connect the car or head unit without opening the app, play something, press each button, then open the app and confirm the music continues with the same queue.
+
+Then repeat it with the phone offline: the car shows **Connecting to your music…** and must fill in by itself once the network is back. A debug build keeps a short history of car connections:
+
+```powershell
+adb shell run-as com.burtonsvilla.pocketplayer cat no_backup/car-log.txt
+```
 
 ### Testing Android Auto with the Desktop Head Unit
 
@@ -109,6 +125,49 @@ Use a real phone; Android 10+ phones have Android Auto built in. Emulator images
 4. On the phone: in Android Auto settings, tap **Version** ten times, then turn on **⋮ → Developer settings → Unknown sources**, so sideloaded builds appear. Then choose **⋮ → Start head unit server**.
 5. On the PC, run `adb forward tcp:5277 tcp:5277`, then start `desktop-head-unit.exe` **without flags**. `--usb=false` makes it search for a USB device whose serial is "false". When scripting, keep its stdin open, because it exits on end-of-input.
 6. If Android Auto crashes with `IllegalStateException: Already connected` (seen after a DHU session ends abruptly), run `adb shell am force-stop com.google.android.projection.gearhead`, then start the head unit server again on the phone.
+
+### Releasing on Google Play
+
+The Android application ID is `com.burtonsvilla.pocketplayer`. Google Play never allows it to change after the first upload. Windows keeps its older identifier, because its settings and saved login are stored under it.
+
+Create the upload key once. `keytool` asks for a password, so choose a strong one:
+
+```powershell
+New-Item -ItemType Directory -Force "$env:USERPROFILE\.android-keys"
+& "$env:USERPROFILE\.jdks\jbr-21.0.11\bin\keytool.exe" -genkeypair -keystore "$env:USERPROFILE\.android-keys\pocket-player-upload.jks" -alias upload -keyalg RSA -keysize 4096 -validity 10000
+```
+
+Back up that file and its password somewhere other than this PC, and never commit them. Google Play holds the final signing key (Play App Signing), so a lost upload key can be reset through Play Console, but that takes time.
+
+For each release:
+
+1. Raise `version` in `src-tauri/tauri.conf.json`, `package.json`, and `src-tauri/Cargo.toml`. Tauri derives the Android version code from it (`0.1.0` becomes `1000`), and Google Play rejects a code it has seen before.
+2. Run `npm.cmd run verify`.
+3. Build the signed bundle. It asks for the key's password and writes `artifacts\android\pocket-player-<version>.aab`:
+
+   ```powershell
+   npm.cmd run android:release
+   ```
+
+4. Upload the bundle in Play Console, starting with the internal testing track.
+
+The script signs through `src-tauri/android-release-signing.gradle` and removes the Android TV entries that Tauri's template adds, since they would put the app forward for TV review. It reapplies both on every run, so regenerating `src-tauri/gen` is safe.
+
+To try the optimised release build without the upload key, build an APK signed with the shared debug key:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\Build-AndroidRelease.ps1 -TestBuild
+```
+
+A copy installed from Google Play and one built here are signed differently, so uninstall one before installing the other.
+
+Before a public release:
+
+- Publish [PRIVACY.md](PRIVACY.md) and give Play Console its URL.
+- Complete the third-party notices described in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+- Give reviewers a Navidrome server and account that hold no personal data.
+- Declare the `mediaPlayback` foreground service: it plays music while the app is in the background.
+- Check Android Auto in a real car, including with the phone app closed. Car review applies to open testing and production.
 
 ## Desktop shortcut
 

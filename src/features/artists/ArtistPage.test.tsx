@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { useBrowseView } from '../../components/browseViewStore';
 import { getArtist, getArtistSongs } from '../../lib/tauri/library';
 import { albumsFixture, sessionFixture, songsFixture } from '../../test/fixtures';
 import { usePlaybackStore } from '../player/playbackStore';
@@ -29,6 +30,7 @@ describe('ArtistPage playback actions', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     usePlaybackStore.setState(usePlaybackStore.getInitialState(), true);
+    useBrowseView.setState(useBrowseView.getInitialState(), true);
     vi.mocked(getArtist).mockResolvedValue(artistFixture);
   });
 
@@ -43,6 +45,19 @@ describe('ArtistPage playback actions', () => {
     expect(usePlaybackStore.getState().queue.map((item) => item.track.id)).toEqual(
       songsFixture.map((track) => track.id),
     );
+  });
+
+  it('lists the tracks on request and plays from the chosen one', async () => {
+    vi.mocked(getArtistSongs).mockResolvedValue(songsFixture);
+    const user = userEvent.setup();
+    renderArtistPage();
+
+    expect(await screen.findByRole('link', { name: 'First Album' })).toBeInTheDocument();
+    expect(getArtistSongs).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Tracks' }));
+
+    expect(await screen.findByText('Third')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'First Album' })).not.toBeInTheDocument();
   });
 
   it('forces shuffle on when Shuffle all is selected', async () => {

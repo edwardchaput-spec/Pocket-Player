@@ -2,10 +2,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { usePlaybackStore } from '../features/player/playbackStore';
 import { Song } from '../lib/tauri/types';
+import { useTrackSheet } from './trackSheetStore';
 import {
   DETAILED_TRACK_COLUMNS,
   STANDARD_TRACK_COLUMNS,
@@ -263,6 +264,39 @@ describe('TrackTable', () => {
     expect(renderedTitles()).toEqual(['Zulu', 'Alpha', 'Middle']);
     await user.click(screen.getByRole('button', { name: /^Sort by Title/ }));
     expect(onSortChange).toHaveBeenCalledWith({ key: 'title', direction: 'descending' });
+  });
+});
+
+describe('TrackTable on a phone', () => {
+  beforeEach(() => {
+    vi.stubGlobal('matchMedia', () => ({
+      matches: true,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    useTrackSheet.getState().dismiss();
+  });
+
+  it('shows full rows with playlist and action buttons instead of a clipped table', async () => {
+    const user = userEvent.setup();
+    const onPlay = vi.fn();
+    renderTrackTable({ detailed: true, onPlay });
+
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(screen.getByText('Artist A · Album 1')).toBeInTheDocument();
+
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Sort tracks' }), 'title');
+    await user.click(screen.getByRole('button', { name: 'Play Zulu' }));
+    expect(onPlay.mock.calls[0]?.[0]).toBe(2);
+
+    await user.click(screen.getByRole('button', { name: 'Add Zulu to playlist' }));
+    expect(useTrackSheet.getState().request).toMatchObject({
+      kind: 'pickPlaylist',
+      songs: [{ id: 'opaque:zulu' }],
+    });
   });
 });
 

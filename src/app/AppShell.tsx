@@ -1,11 +1,24 @@
 import { FormEvent, useEffect, useRef, useState } from 'react';
-import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import {
+  Link,
+  NavLink,
+  Navigate,
+  NavigationType,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+  useNavigationType,
+} from 'react-router-dom';
 
 import { BrandMark } from '../components/BrandMark';
+import { Icon } from '../components/Icon';
+import { TrackSheet } from '../components/TrackSheet';
 import { HubPage, LIBRARY_HUB_LINKS, MORE_HUB_LINKS } from './HubPage';
 import { Session } from '../lib/tauri/types';
 import { AlbumPage } from '../features/albums/AlbumPage';
 import { AlbumsPage } from '../features/albums/AlbumsPage';
+import { albumViewFrom } from '../features/albums/albumViews';
 import { ArtistPage } from '../features/artists/ArtistPage';
 import { ArtistsPage } from '../features/artists/ArtistsPage';
 import { GenrePage } from '../features/genres/GenrePage';
@@ -20,9 +33,11 @@ import { QueuePage } from '../features/queue/QueuePage';
 import { SearchPage } from '../features/search/SearchPage';
 import { SettingsPage } from '../features/settings/SettingsPage';
 import { StatisticsPage } from '../features/statistics/StatisticsPage';
+import { FavouriteTracksPage } from '../features/tracks/FavouriteTracksPage';
 import { TracksPage } from '../features/tracks/TracksPage';
 import { TagPage } from '../features/tags/TagPage';
 import { TagsPage } from '../features/tags/TagsPage';
+import { useCompactLayout } from '../lib/useCompactLayout';
 import { VisualizerPage } from '../features/visualizer/VisualizerPage';
 
 const NAV_ITEMS = [
@@ -43,30 +58,42 @@ const NAV_ITEMS = [
 
 /** Compact-width primary destinations (ADR-010). */
 const BOTTOM_NAV_ITEMS = [
-  { to: '/home', label: 'Home', glyph: '◇', match: ['/home'] },
-  { to: '/search', label: 'Search', glyph: '⌕', match: ['/search'] },
+  { to: '/home', label: 'Home', icon: 'home', match: ['/home'] },
+  { to: '/search', label: 'Search', icon: 'search', match: ['/search'] },
   {
     to: '/library',
     label: 'Library',
-    glyph: '▣',
+    icon: 'library',
     match: ['/library', '/albums', '/artists', '/tracks', '/genres', '/tags'],
   },
-  { to: '/playlists', label: 'Playlists', glyph: '≡', match: ['/playlists'] },
+  { to: '/playlists', label: 'Playlists', icon: 'playlists', match: ['/playlists'] },
   {
     to: '/more',
     label: 'More',
-    glyph: '⋯',
+    icon: 'more',
     match: ['/more', '/now-playing', '/visualizer', '/queue', '/mix', '/statistics', '/settings'],
   },
 ] as const;
 
 export function AppShell({ session, onLogout }: { session: Session; onLogout: () => void }) {
   const navigate = useNavigate();
+  const compact = useCompactLayout();
   const location = useLocation();
-  const [search, setSearch] = useState(new URLSearchParams(location.search).get('q') ?? '');
-  const searchInput = useRef<HTMLInputElement>(null);
+  const navigationType = useNavigationType();
   const routeSearch = new URLSearchParams(location.search).get('q') ?? '';
-  const searchValue = location.pathname === '/search' ? routeSearch : search;
+  // The field owns its text. The router applies URL changes late, so reading the
+  // value back from the URL briefly restored the old text; that broke keyboard
+  // composition and spliced corrected words into the word they replaced.
+  const [search, setSearch] = useState(routeSearch);
+  const [syncedLocation, setSyncedLocation] = useState(location.key);
+  if (location.key !== syncedLocation) {
+    setSyncedLocation(location.key);
+    // Follow the URL for links and Back/Forward, never for our own typing.
+    const typed = navigationType !== NavigationType.Pop && isTypedSearch(location.state);
+    if (location.pathname === '/search' && !typed) setSearch(routeSearch);
+  }
+  const searchInput = useRef<HTMLInputElement>(null);
+  const onSearchPage = location.pathname === '/search';
   const scrollerRef = useRef<HTMLDivElement>(null);
 
   // On phones the route pane is the scroll container (so the bottom bars can
@@ -74,6 +101,11 @@ export function AppShell({ session, onLogout }: { session: Session; onLogout: ()
   useEffect(() => {
     scrollerRef.current?.scrollTo?.({ top: 0 });
   }, [location.pathname]);
+
+  // Opening the Search tab with nothing typed goes straight to the keyboard.
+  useEffect(() => {
+    if (onSearchPage && !searchInput.current?.value) searchInput.current?.focus();
+  }, [onSearchPage]);
 
   useEffect(() => {
     const focusSearch = (event: KeyboardEvent) => {
@@ -93,19 +125,22 @@ export function AppShell({ session, onLogout }: { session: Session; onLogout: ()
     return () => window.removeEventListener('keydown', focusSearch);
   }, []);
 
-  const showSearchResults = (value: string, replace = location.pathname === '/search') => {
-    // Keep the raw text (spaces included) in the URL: the field mirrors `q`
-    // while on /search, so trimming here would swallow every typed space.
-    // The results page trims before querying.
+  const showSearchResults = (value: string, replace = onSearchPage) => {
+    // Keep the raw text (spaces included) so Back restores exactly what was
+    // typed. The results page trims before querying.
     void navigate(`/search${value.trim() ? `?q=${encodeURIComponent(value)}` : ''}`, {
       replace,
+      state: { typedSearch: true },
     });
   };
   const submitSearch = (event: FormEvent) => {
     event.preventDefault();
-    showSearchResults(searchValue);
+    showSearchResults(search);
+    // Hide the on-screen keyboard so the results are visible.
+    if (compact) searchInput.current?.blur();
   };
   const parent = parentRoute(location.pathname);
+  const detailPage = DETAIL_ROUTE.test(location.pathname);
   let host = session.profile.serverUrl;
   try {
     host = new URL(session.profile.serverUrl).host;
@@ -143,8 +178,11 @@ export function AppShell({ session, onLogout }: { session: Session; onLogout: ()
             </div>
           </div>
         </aside>
-        <div className="route-content" ref={scrollerRef}>
-          <header className="workspace-header">
+        <div
+          className={`route-content ${detailPage || onSearchPage ? '' : 'is-titled'}`}
+          ref={scrollerRef}
+        >
+          <header className={`workspace-header ${onSearchPage ? 'is-search' : ''}`}>
             {parent && (
               <button
                 type="button"
@@ -165,7 +203,7 @@ export function AppShell({ session, onLogout }: { session: Session; onLogout: ()
             )}
             <div className="workspace-context" aria-hidden="true">
               <span>Library</span>
-              <strong>{routeTitle(location.pathname)}</strong>
+              <strong>{routeTitle(location.pathname, location.search)}</strong>
             </div>
             <form className="global-search" role="search" onSubmit={submitSearch}>
               <label htmlFor="global-search-input" className="sr-only">
@@ -179,7 +217,8 @@ export function AppShell({ session, onLogout }: { session: Session; onLogout: ()
                 ref={searchInput}
                 id="global-search-input"
                 type="search"
-                value={searchValue}
+                value={search}
+                enterKeyHint="search"
                 placeholder="Search artists, albums, tracks…"
                 aria-keyshortcuts="Control+K Meta+K /"
                 onChange={(event) => {
@@ -188,14 +227,14 @@ export function AppShell({ session, onLogout }: { session: Session; onLogout: ()
                   showSearchResults(next);
                 }}
               />
-              {searchValue ? (
+              {search ? (
                 <button
                   type="button"
                   className="search-clear"
                   aria-label="Clear search"
                   onClick={() => {
                     setSearch('');
-                    if (location.pathname === '/search') showSearchResults('', true);
+                    if (onSearchPage) showSearchResults('', true);
                     searchInput.current?.focus();
                   }}
                 >
@@ -214,6 +253,7 @@ export function AppShell({ session, onLogout }: { session: Session; onLogout: ()
             <Route path="/artists" element={<ArtistsPage session={session} />} />
             <Route path="/artists/:artistId" element={<ArtistPage session={session} />} />
             <Route path="/tracks" element={<TracksPage session={session} />} />
+            <Route path="/tracks/favourites" element={<FavouriteTracksPage session={session} />} />
             <Route path="/genres" element={<GenresPage session={session} />} />
             <Route path="/genres/:genre" element={<GenrePage session={session} />} />
             <Route path="/tags" element={<TagsPage session={session} />} />
@@ -243,30 +283,43 @@ export function AppShell({ session, onLogout }: { session: Session; onLogout: ()
               (prefix) =>
                 location.pathname === prefix || location.pathname.startsWith(`${prefix}/`),
             );
+            const to =
+              item.to === '/search' && search.trim()
+                ? `/search?q=${encodeURIComponent(search)}`
+                : item.to;
             return (
               <Link
                 key={item.to}
-                to={item.to}
+                to={to}
+                onClick={() => {
+                  if (item.to === '/search' && onSearchPage) searchInput.current?.focus();
+                }}
                 className={active ? 'active' : undefined}
                 aria-current={active ? 'page' : undefined}
               >
-                <span className="nav-glyph" aria-hidden="true">
-                  {item.glyph}
-                </span>
+                <Icon name={item.icon} />
                 <span>{item.label}</span>
               </Link>
             );
           })}
         </nav>
       </div>
+      <TrackSheet session={session} />
     </PlayerProvider>
   );
 }
 
+function isTypedSearch(state: unknown): boolean {
+  return typeof state === 'object' && state !== null && 'typedSearch' in state;
+}
+
+const DETAIL_ROUTE = /^\/(albums|artists|genres|tags|playlists)\/[^/]+/;
+
 /** Collection parent for Up navigation; null on top-level destinations. */
 export function parentRoute(pathname: string): string | null {
-  const detail = /^\/(albums|artists|genres|tags|playlists)\/[^/]+/.exec(pathname);
+  const detail = DETAIL_ROUTE.exec(pathname);
   if (detail) return `/${detail[1]}`;
+  if (pathname === '/tracks/favourites') return '/tracks';
   if (['/albums', '/artists', '/tracks', '/genres', '/tags'].includes(pathname)) return '/library';
   if (
     ['/queue', '/now-playing', '/visualizer', '/mix', '/statistics', '/settings'].includes(pathname)
@@ -276,7 +329,8 @@ export function parentRoute(pathname: string): string | null {
   return null;
 }
 
-function routeTitle(pathname: string): string {
+function routeTitle(pathname: string, search = ''): string {
+  if (pathname === '/albums') return albumViewFrom(search).title;
   if (pathname.startsWith('/albums/')) return 'Album';
   if (pathname.startsWith('/artists/')) return 'Artist';
   if (pathname.startsWith('/genres/')) return 'Genre';
@@ -285,9 +339,9 @@ function routeTitle(pathname: string): string {
   const titles: Record<string, string> = {
     '/home': 'Home',
     '/search': 'Search',
-    '/albums': 'Albums',
     '/artists': 'Artists',
     '/tracks': 'Tracks',
+    '/tracks/favourites': 'Favourite tracks',
     '/genres': 'Genres',
     '/tags': 'Tags',
     '/playlists': 'Playlists',

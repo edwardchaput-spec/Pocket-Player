@@ -14,6 +14,8 @@ Pocket Player uses one route tree, one `PlayerProvider`, and one HTML audio elem
 - Library and More are hub routes that keep every existing destination reachable without overloading compact navigation.
 - The compact persistent player floats immediately above bottom navigation and links to the full Now Playing surface. Playback ownership never moves out of `PlayerProvider`.
 
+Data tables do not fit a phone. Compact widths, and touch screens below 1024 CSS pixels, replace every track table with a list of full-width rows (`TouchTrackList`). Row actions live in one app-wide sheet (`TrackSheet`). Opening the sheet adds a history entry, so system Back closes it instead of leaving the page. Search appears only on the Search destination, and other compact pages show their title in the app bar.
+
 The Android webview opts into edge-to-edge rendering. The viewport uses `viewport-fit=cover`, and compact surfaces consume CSS safe-area insets for status bars, gesture navigation, and display cutouts. Interactive controls are at least 48 CSS pixels on compact widths, and reduced-motion preferences remain respected.
 
 Android system back continues to use Tauri/Wry webview history. Detail screens also expose a deterministic app-bar Up action to their collection parent; this does not replace system Back history.

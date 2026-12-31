@@ -2,6 +2,10 @@
 mod android_tls;
 mod app_state;
 mod auto_catalog;
+#[cfg(any(target_os = "android", test))]
+mod car;
+#[cfg(target_os = "android")]
+mod car_jni;
 mod commands;
 mod credentials;
 pub mod error;
@@ -14,12 +18,10 @@ pub mod navidrome;
 mod persistence;
 pub mod profile;
 mod scrobble;
-
-use std::sync::Arc;
+mod session_core;
 
 use app_state::AppState;
-use local_data::LocalDatabase;
-use media_proxy::SharedClient;
+use session_core::SessionCore;
 #[cfg(desktop)]
 use tauri::{
     Emitter,
@@ -27,7 +29,6 @@ use tauri::{
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
 };
 use tauri::{Manager, RunEvent};
-use tokio::sync::RwLock;
 use tracing_subscriber::EnvFilter;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -51,16 +52,10 @@ pub fn run() {
         .setup(|app| {
             #[cfg(target_os = "android")]
             android_tls::initialize();
-            let active_client: SharedClient = Arc::new(RwLock::new(None));
-            let proxy = tauri::async_runtime::block_on(media_proxy::start(active_client.clone()))?;
-            let database = Arc::new(LocalDatabase::open(
-                app.path().app_data_dir()?.join("library.sqlite3"),
-            )?);
+            let core = SessionCore::shared(&app.path().app_data_dir()?)?;
             app.manage(AppState::new(
                 credentials::platform_store(app.handle()),
-                active_client,
-                proxy,
-                database,
+                core,
             ));
             #[cfg(desktop)]
             build_tray(app)?;
@@ -79,6 +74,8 @@ pub fn run() {
             commands::artist_songs,
             commands::genres,
             commands::songs_by_genre,
+            commands::albums_by_genre,
+            commands::albums_by_tag,
             commands::starred,
             commands::lyrics,
             commands::playlists,
@@ -96,6 +93,8 @@ pub fn run() {
             commands::set_rating,
             commands::create_playlist,
             commands::replace_playlist,
+            commands::add_to_playlist,
+            commands::remove_from_playlist,
             commands::delete_playlist,
             commands::report_scrobble,
             commands::test_connection,

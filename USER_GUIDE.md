@@ -23,6 +23,12 @@ This guide covers the current Windows source build. The Android adaptive interfa
 - Choose **Queue** in the player bar to open its compact panel above the bar without leaving the current page. Jump, reorder with keyboard-accessible arrows, remove, clear, shuffle, or change repeat mode there.
 - Open the mini player from the player bar or tray. Its play, pause, previous, next, seek, volume, and mute controls mirror the main player and control the same audio session; it does not start another stream.
 
+### On a phone
+
+- The bottom bar holds Home, Search, Library, Playlists, and More. Tap the small player to open Now Playing.
+- Tap a track to play it. The playlist button beside it adds it to a playlist; **⋮** opens every other action (play next, queue, favourite, rating, album, artist, mix).
+- The system Back gesture closes an open action sheet before it leaves the page.
+
 ## Find and sort tracks quickly
 
 Open **Tracks**. The first visit builds the complete metadata index and later launches load its SQLite cache immediately.
@@ -39,6 +45,7 @@ The index contains metadata only. Audio remains on Navidrome and streams on dema
 
 - Open **Tags** to browse every indexed multi-value genre and mood, with track and album counts. Filtering matches both tag names and their Genre/Mood category.
 - Select a tag to see its exact matches; this is not an approximate text search.
+- Artist, genre, and tag pages have an **Albums / Tracks** switch. The app remembers your choice for each kind of page until you close it.
 - Artist names and album names are links throughout search results, album cards, track tables, playlists, the queue, Now Playing, statistics, and both player windows.
 - A missing Navidrome artist or album ID is displayed as plain text rather than linking to a potentially incorrect match.
 
@@ -46,7 +53,9 @@ The index contains metadata only. Audio remains on Navidrome and streams on dema
 
 - Star songs, albums, or artists and set a 0–5 rating where actions are shown.
 - Create and delete playlists from Playlists.
-- In a playlist, add tracks, move them up/down, remove them, and save. Server smart playlists may reject edits and remain server-controlled.
+- **Add to playlist** is available on every track, on album pages, in Now Playing, and for the whole queue or a finished mix. The most recently changed playlist is listed first, **New playlist** creates one on the spot, and songs already in the playlist are not added twice unless you ask.
+- **Add songs** on a playlist page keeps a search open so you can add several songs in a row.
+- In a playlist (tap **Edit** on a phone), add tracks, move them up/down, remove them, and save. Server smart playlists may reject edits and remain server-controlled.
 - Pin playlists and choose Home section order/visibility in Settings.
 - In Settings, choose dark, light, or Windows-following appearance, then optionally layer custom accent, background, and surface colours over it. The preview updates live; **Reset to theme defaults** removes all three overrides.
 
@@ -75,6 +84,43 @@ The index contains metadata only. Audio remains on Navidrome and streams on dema
 - Full-screen and visualizer changes affect visuals only; playback continues through the one persistent audio element.
 - Visualizers sleep while music is paused, the window is hidden, or the visualiser is off-screen. During sustained heavy scenes they automatically step from 60 to 45 or 30 FPS and reduce internal resolution, then restore quality gradually.
 - Low, Balanced, and High cap the internal canvas around 720p, 1440p, and 4K respectively. WebGL scenes request the high-performance GPU; open **Browse** to see the renderer WebView2 selected and the current FPS ceiling.
+
+## Android home screen widget
+
+The **Now playing** widget is 4 cells wide and 1 high. It shows the cover, title, and artist, with previous, play/pause, and next buttons.
+
+1. Touch and hold an empty part of the home screen, then choose **Widgets**.
+2. Find **Pocket Player** and drag **Now playing** to the home screen.
+
+Tap the cover or title to open the app. Drag its edges to change the width; a narrow widget hides previous first, then next. Its colours follow the phone's light or dark theme. When nothing is queued, or Android has closed Pocket Player, tapping the widget opens the app and your queue comes back paused.
+
+## Android Auto
+
+Android Auto hides every app that was not installed from Google Play, so a directly installed Pocket Player does not appear in the car until you allow it. Do this once on the phone:
+
+1. Open phone Settings, search for **Android Auto**, and open it.
+2. Scroll down and tap **Version** repeatedly until it offers developer settings, then accept.
+3. Open the **⋮** menu, choose **Developer settings**, and turn on **Unknown sources**.
+4. Back in Android Auto, open **Customise launcher** and tick Pocket Player.
+5. Disconnect and reconnect the phone to the car.
+
+No app setting can switch this on. Installing through a Google Play track (internal testing is enough) removes the need for it. You do not need to open Pocket Player on the phone first, as long as you signed in with **Remember login** on. If the server cannot be reached yet, for example while the phone changes from Wi-Fi to mobile data, the car shows **Connecting to your music…** and fills in the library by itself once it can. If you open the app while the car is playing, the app picks up the same queue without interrupting the music.
+
+In the car, the library has four tabs:
+
+- **Home** starts a mix with one tap and shows recently played, recently added, and most played albums.
+- **Playlists** and **Artists** list what is on your server. A large artist list is grouped by first letter.
+- **Library** holds favourite songs and albums, genres, and the album lists.
+
+Albums, playlists, artists, genres, and favourites each start with a **Shuffle** row.
+
+Now Playing has four extra buttons, which your car may place behind a **⋮** or arrow button. They also appear in the phone's media controls:
+
+- **Favourite** (star) adds the song to your Navidrome favourites. Press it again to remove it.
+- **Shuffle** and **Repeat** change the current queue and show their state.
+- **Start a mix** keeps the current song playing and replaces what comes next with similar songs. It turns off shuffle and repeat-one.
+
+You can also ask Google Assistant for a playlist, artist, album, or song, "my favourites", or just "play music" on Pocket Player.
 
 ## Desktop behavior
 

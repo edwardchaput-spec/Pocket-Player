@@ -3,6 +3,7 @@ import { FormEvent, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
 import { EmptyState, PageHeader } from '../../components/AsyncState';
+import { openPlaylistPicker } from '../../components/trackSheetStore';
 import { TrackTable } from '../../components/TrackTable';
 import { generateMix, getGenres, getTags } from '../../lib/tauri/library';
 import { MixInput, MixRecipe, Session } from '../../lib/tauri/types';
@@ -251,6 +252,14 @@ export function MixPage({ session }: { session: Session }) {
                 onClick={() => playback.shuffleAndPlay(tracks)}
               >
                 Shuffle all
+              </button>
+              <button
+                className="secondary-button"
+                type="button"
+                disabled={!tracks.length}
+                onClick={() => openPlaylistPicker(tracks, 'Your mix')}
+              >
+                Save to playlist
               </button>
             </div>
           </header>

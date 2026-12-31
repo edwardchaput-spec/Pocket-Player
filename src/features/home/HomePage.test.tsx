@@ -21,6 +21,19 @@ describe('HomePage', () => {
     expect(screen.getByText('Second Album')).toBeInTheDocument();
   });
 
+  it('opens the matching list from each section', async () => {
+    renderHome(() => Promise.resolve(albumsFixture));
+    await screen.findByText('First Album');
+    for (const [name, href] of [
+      ['View all recently added', '/albums?view=newest'],
+      ['View all recently played', '/albums?view=recent'],
+      ['View all frequently played', '/albums?view=frequent'],
+      ['View all favourite tracks', '/tracks/favourites'],
+    ] as const) {
+      expect(screen.getByRole('link', { name })).toHaveAttribute('href', href);
+    }
+  });
+
   it('renders an empty state', async () => {
     renderHome(() => Promise.resolve([]));
     expect(await screen.findByText('No albums yet')).toBeInTheDocument();

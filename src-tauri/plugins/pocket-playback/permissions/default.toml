@@ -14,4 +14,7 @@ permissions = [
   "allow-set-repeat-mode",
   "allow-set-spectrum-enabled",
   "allow-stop",
+  "allow-set-system-bars",
+  "allow-set-button-state",
+  "allow-action-failed",
 ]

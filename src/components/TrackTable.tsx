@@ -8,8 +8,10 @@ import {
   Song,
   type TrackTableColumnId as PersistedTrackTableColumnId,
 } from '../lib/tauri/types';
+import { useCompactLayout } from '../lib/useCompactLayout';
 import { AddToPlaylistButton, FavoriteButton, RatingControl } from './LibraryActions';
 import { AlbumLink, ArtistLink, TagLink, TrackTagLinks, trackTagNames } from './LibraryLinks';
+import { TouchTrackList } from './TouchTrackList';
 import './TrackTable.css';
 
 export type TrackTableSortKey =
@@ -38,6 +40,8 @@ interface TrackTableProps {
   onPlay: (index: number, displayedTracks: Song[]) => void;
   onPlayNext?: ((track: Song) => void) | undefined;
   onAddToQueue?: ((track: Song) => void) | undefined;
+  /** Offers removal in the phone action sheet; the index is the unsorted position. */
+  onRemove?: ((track: Song, sourceIndex: number) => void) | undefined;
   detailed?: boolean | undefined;
   /** The active sort when a parent (for example, a paged server query) owns sorting. */
   sort?: TrackTableSort | null | undefined;
@@ -274,6 +278,7 @@ export function TrackTable({
   onPlay,
   onPlayNext,
   onAddToQueue,
+  onRemove,
   detailed = false,
   sort,
   onSortChange,
@@ -281,6 +286,7 @@ export function TrackTable({
   visibleColumns,
   onVisibleColumnsChange,
 }: TrackTableProps) {
+  const compact = useCompactLayout();
   const [internalSort, setInternalSort] = useState<TrackTableSort | null>(null);
   const [columnPickerOpen, setColumnPickerOpen] = useState(false);
   const preset = detailed ? 'detailed' : 'standard';
@@ -331,6 +337,18 @@ export function TrackTable({
         : selectedColumnIds.filter((id) => id !== columnId),
     );
   };
+
+  if (compact) {
+    return (
+      <TouchTrackList
+        rows={rows}
+        sort={activeSort}
+        onSort={controlled ? undefined : setInternalSort}
+        onPlay={(index) => onPlay(index, displayedTracks)}
+        onRemove={onRemove}
+      />
+    );
+  }
 
   return (
     <div className="track-table-panel">

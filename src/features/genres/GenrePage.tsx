@@ -1,10 +1,13 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { useEffect, useRef } from 'react';
 import { useParams } from 'react-router-dom';
 
+import { AlbumResults } from '../../components/AlbumResults';
 import { EmptyState, ErrorState, PageHeader } from '../../components/AsyncState';
+import { BrowseViewSwitch } from '../../components/BrowseViewSwitch';
+import { useBrowseView } from '../../components/browseViewStore';
+import { LoadMore } from '../../components/LoadMore';
 import { TrackTable } from '../../components/TrackTable';
-import { getSongsByGenre } from '../../lib/tauri/library';
+import { getAlbumsByGenre, getSongsByGenre } from '../../lib/tauri/library';
 import { Session } from '../../lib/tauri/types';
 import { usePlaybackStore } from '../player/playbackStore';
 
@@ -21,22 +24,7 @@ export function GenrePage({ session }: { session: Session }) {
       last.length === PAGE_SIZE ? pages.length * PAGE_SIZE : undefined,
   });
   const tracks = query.data?.pages.flat() ?? [];
-  const { fetchNextPage, hasNextPage, isFetchingNextPage } = query;
-  const loadMoreRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const element = loadMoreRef.current;
-    if (!element || typeof IntersectionObserver === 'undefined') return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting) && hasNextPage && !isFetchingNextPage) {
-          void fetchNextPage();
-        }
-      },
-      { rootMargin: '480px' },
-    );
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [fetchNextPage, hasNextPage, isFetchingNextPage]);
+  const view = useBrowseView((state) => state.views.genre);
   return (
     <main className="page-content">
       <PageHeader>
@@ -63,7 +51,15 @@ export function GenrePage({ session }: { session: Session }) {
           </div>
         )}
       </PageHeader>
-      {query.isPending ? (
+      <BrowseViewSwitch kind="genre" />
+      {view === 'albums' ? (
+        <AlbumResults
+          session={session}
+          queryKey={['genre', genre]}
+          load={(size, offset) => getAlbumsByGenre(genre, size, offset)}
+          emptyDetail="This genre has no visible albums."
+        />
+      ) : query.isPending ? (
         <div className="state-panel">
           <p>Loading tracks…</p>
         </div>
@@ -80,11 +76,7 @@ export function GenrePage({ session }: { session: Session }) {
             onPlayNext={(track) => playback.playNext([track])}
             onAddToQueue={(track) => playback.append([track])}
           />
-          {query.hasNextPage && (
-            <div ref={loadMoreRef} className="infinite-scroll-status" aria-live="polite">
-              {query.isFetchingNextPage ? 'Loading…' : 'Scroll for more'}
-            </div>
-          )}
+          <LoadMore query={query} />
         </>
       )}
     </main>

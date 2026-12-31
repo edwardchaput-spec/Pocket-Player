@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pocket_widget_name">Now playing</string>
+    <string name="pocket_widget_description">See and control what is playing.</string>
+    <string name="pocket_widget_idle_title">Pocket Player</string>
+    <string name="pocket_widget_idle_subtitle">Tap to choose music</string>
+    <string name="pocket_widget_previous">Previous track</string>
+    <string name="pocket_widget_play">Play</string>
+    <string name="pocket_widget_pause">Pause</string>
+    <string name="pocket_widget_next">Next track</string>
+</resources>

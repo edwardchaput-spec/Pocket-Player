@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/pocket_widget_background"
+    android:baselineAligned="false"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="14dp"
+    android:paddingTop="6dp"
+    android:paddingEnd="10dp"
+    android:paddingBottom="6dp">
+
+    <ImageView
+        android:id="@+id/pocket_widget_artwork"
+        android:layout_width="@dimen/pocket_widget_artwork"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitCenter"
+        android:src="@drawable/pocket_widget_artwork_empty" />
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:layout_marginEnd="4dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/pocket_widget_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
+            android:maxLines="1"
+            android:text="@string/pocket_widget_idle_title"
+            android:textColor="@color/pocket_widget_text"
+            android:textSize="15sp" />
+
+        <TextView
+            android:id="@+id/pocket_widget_subtitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="@string/pocket_widget_idle_subtitle"
+            android:textColor="@color/pocket_widget_text_muted"
+            android:textSize="13sp" />
+    </LinearLayout>
+
+    <ImageView
+        android:id="@+id/pocket_widget_previous"
+        android:layout_width="44dp"
+        android:layout_height="48dp"
+        android:background="?android:attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/pocket_widget_previous"
+        android:scaleType="center"
+        android:src="@drawable/pocket_widget_previous" />
+
+    <ImageView
+        android:id="@+id/pocket_widget_toggle"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:background="@drawable/pocket_widget_toggle_background"
+        android:contentDescription="@string/pocket_widget_play"
+        android:scaleType="center"
+        android:src="@drawable/pocket_widget_play" />
+
+    <ImageView
+        android:id="@+id/pocket_widget_next"
+        android:layout_width="44dp"
+        android:layout_height="48dp"
+        android:background="?android:attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/pocket_widget_next"
+        android:scaleType="center"
+        android:src="@drawable/pocket_widget_next" />
+</LinearLayout>

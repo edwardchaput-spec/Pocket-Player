@@ -295,6 +295,18 @@
       "type": "string",
       "oneOf": [
         {
+          "description": "Enables the action_failed command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-action-failed",
+          "markdownDescription": "Enables the action_failed command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the action_failed command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-action-failed",
+          "markdownDescription": "Denies the action_failed command without any pre-configured scope."
+        },
+        {
           "description": "Enables the configure command without any pre-configured scope.",
           "type": "string",
           "const": "allow-configure",
@@ -343,6 +355,18 @@
           "markdownDescription": "Denies the seek_to command without any pre-configured scope."
         },
         {
+          "description": "Enables the set_button_state command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-set-button-state",
+          "markdownDescription": "Enables the set_button_state command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the set_button_state command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-set-button-state",
+          "markdownDescription": "Denies the set_button_state command without any pre-configured scope."
+        },
+        {
           "description": "Enables the set_queue command without any pre-configured scope.",
           "type": "string",
           "const": "allow-set-queue",
@@ -377,6 +401,18 @@
           "type": "string",
           "const": "deny-set-spectrum-enabled",
           "markdownDescription": "Denies the set_spectrum_enabled command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the set_system_bars command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-set-system-bars",
+          "markdownDescription": "Enables the set_system_bars command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the set_system_bars command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-set-system-bars",
+          "markdownDescription": "Denies the set_system_bars command without any pre-configured scope."
         },
         {
           "description": "Enables the set_volume command without any pre-configured scope.",
@@ -427,10 +463,10 @@
           "markdownDescription": "Denies the subscribe command without any pre-configured scope."
         },
         {
-          "description": "Allows the main window to drive native Android playback.\n#### This default permission set includes:\n\n- `allow-subscribe`\n- `allow-configure`\n- `allow-set-queue`\n- `allow-play`\n- `allow-pause`\n- `allow-seek-to`\n- `allow-skip-to`\n- `allow-set-volume`\n- `allow-set-repeat-mode`\n- `allow-set-spectrum-enabled`\n- `allow-stop`",
+          "description": "Allows the main window to drive native Android playback.\n#### This default permission set includes:\n\n- `allow-subscribe`\n- `allow-configure`\n- `allow-set-queue`\n- `allow-play`\n- `allow-pause`\n- `allow-seek-to`\n- `allow-skip-to`\n- `allow-set-volume`\n- `allow-set-repeat-mode`\n- `allow-set-spectrum-enabled`\n- `allow-stop`\n- `allow-set-system-bars`\n- `allow-set-button-state`\n- `allow-action-failed`",
           "type": "string",
           "const": "default",
-          "markdownDescription": "Allows the main window to drive native Android playback.\n#### This default permission set includes:\n\n- `allow-subscribe`\n- `allow-configure`\n- `allow-set-queue`\n- `allow-play`\n- `allow-pause`\n- `allow-seek-to`\n- `allow-skip-to`\n- `allow-set-volume`\n- `allow-set-repeat-mode`\n- `allow-set-spectrum-enabled`\n- `allow-stop`"
+          "markdownDescription": "Allows the main window to drive native Android playback.\n#### This default permission set includes:\n\n- `allow-subscribe`\n- `allow-configure`\n- `allow-set-queue`\n- `allow-play`\n- `allow-pause`\n- `allow-seek-to`\n- `allow-skip-to`\n- `allow-set-volume`\n- `allow-set-repeat-mode`\n- `allow-set-spectrum-enabled`\n- `allow-stop`\n- `allow-set-system-bars`\n- `allow-set-button-state`\n- `allow-action-failed`"
         }
       ]
     }
