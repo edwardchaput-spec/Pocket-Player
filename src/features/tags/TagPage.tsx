@@ -1,10 +1,13 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
-import { useEffect, useRef } from 'react';
 
+import { AlbumResults } from '../../components/AlbumResults';
 import { EmptyState, ErrorState, PageHeader } from '../../components/AsyncState';
+import { BrowseViewSwitch } from '../../components/BrowseViewSwitch';
+import { useBrowseView } from '../../components/browseViewStore';
+import { LoadMore } from '../../components/LoadMore';
 import { TrackTable } from '../../components/TrackTable';
-import { queryTracks } from '../../lib/tauri/library';
+import { getAlbumsByTag, queryTracks } from '../../lib/tauri/library';
 import { Session } from '../../lib/tauri/types';
 import { usePlaybackStore } from '../player/playbackStore';
 
@@ -33,22 +36,7 @@ export function TagPage({ session }: { session: Session }) {
   });
   const tracks = query.data?.pages.flatMap((page) => page.tracks) ?? [];
   const total = query.data?.pages[0]?.total ?? 0;
-  const { fetchNextPage, hasNextPage, isFetchingNextPage } = query;
-  const loadMoreRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const element = loadMoreRef.current;
-    if (!element || typeof IntersectionObserver === 'undefined') return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting) && hasNextPage && !isFetchingNextPage) {
-          void fetchNextPage();
-        }
-      },
-      { rootMargin: '480px' },
-    );
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [fetchNextPage, hasNextPage, isFetchingNextPage]);
+  const view = useBrowseView((state) => state.views.tag);
 
   return (
     <main className="page-content">
@@ -77,7 +65,15 @@ export function TagPage({ session }: { session: Session }) {
           </div>
         )}
       </PageHeader>
-      {query.isPending ? (
+      <BrowseViewSwitch kind="tag" />
+      {view === 'albums' ? (
+        <AlbumResults
+          session={session}
+          queryKey={['tag', tag]}
+          load={(size, offset) => getAlbumsByTag(tag, size, offset)}
+          emptyDetail="No indexed albums use this tag."
+        />
+      ) : query.isPending ? (
         <div className="state-panel">
           <p>Loading tagged tracks…</p>
         </div>
@@ -94,11 +90,7 @@ export function TagPage({ session }: { session: Session }) {
             onPlayNext={(track) => playback.playNext([track])}
             onAddToQueue={(track) => playback.append([track])}
           />
-          {query.hasNextPage && (
-            <div ref={loadMoreRef} className="infinite-scroll-status" aria-live="polite">
-              {query.isFetchingNextPage ? 'Loading…' : 'Scroll for more'}
-            </div>
-          )}
+          <LoadMore query={query} />
         </>
       )}
     </main>

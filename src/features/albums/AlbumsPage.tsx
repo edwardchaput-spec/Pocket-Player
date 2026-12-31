@@ -1,31 +1,24 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
 
 import { AlbumGrid } from '../../components/AlbumGrid';
 import { EmptyState, ErrorState, LoadingCards, PageHeader } from '../../components/AsyncState';
-import { AlbumListType, getAlbumList } from '../../lib/tauri/library';
+import { getAlbumList } from '../../lib/tauri/library';
 import { AppError, Session } from '../../lib/tauri/types';
+import { ALBUM_VIEWS, albumViewFrom } from './albumViews';
 
 const PAGE_SIZE = 48;
-const VIEWS: Array<[AlbumListType, string]> = [
-  ['alphabeticalByName', 'A–Z'],
-  ['alphabeticalByArtist', 'Artist'],
-  ['newest', 'Recently added'],
-  ['recent', 'Recently played'],
-  ['frequent', 'Frequently played'],
-  ['highest', 'Highest rated'],
-  ['starred', 'Favourites'],
-  ['random', 'Random'],
-];
-
 export function AlbumsPage({ session }: { session: Session }) {
-  const [view, setView] = useState<AlbumListType>('alphabeticalByName');
+  const [params, setParams] = useSearchParams();
+  const { view, title } = albumViewFrom(params.toString());
   const query = useInfiniteQuery({
     queryKey: ['profile', session.profile.profileId, 'albums', view],
     initialPageParam: 0,
     queryFn: ({ pageParam }) => getAlbumList(view, PAGE_SIZE, pageParam),
     getNextPageParam: (last, pages) =>
-      last.length === PAGE_SIZE ? pages.length * PAGE_SIZE : undefined,
+      // Navidrome reshuffles for each request, so more random pages would repeat albums.
+      last.length === PAGE_SIZE && view !== 'random' ? pages.length * PAGE_SIZE : undefined,
     retry: (count, error: AppError) => error.retryable && count < 2,
   });
   const albums = query.data?.pages.flat() ?? [];
@@ -50,12 +43,15 @@ export function AlbumsPage({ session }: { session: Session }) {
       <PageHeader>
         <div>
           <p className="eyebrow">Library</p>
-          <h1>Albums</h1>
+          <h1>{title}</h1>
         </div>
         <label className="inline-select">
           <span>View</span>
-          <select value={view} onChange={(event) => setView(event.target.value as AlbumListType)}>
-            {VIEWS.map(([value, label]) => (
+          <select
+            value={view}
+            onChange={(event) => setParams({ view: event.target.value }, { replace: true })}
+          >
+            {ALBUM_VIEWS.map(([value, label]) => (
               <option key={value} value={value}>
                 {label}
               </option>

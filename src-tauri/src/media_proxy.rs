@@ -39,6 +39,7 @@ pub type SharedClient = Arc<RwLock<Option<NavidromeClient>>>;
 struct ProxyState {
     token: Arc<str>,
     client: SharedClient,
+    mixes: Option<auto_catalog::MixSource>,
 }
 
 pub struct ProxyHandle {
@@ -54,7 +55,10 @@ impl ProxyHandle {
     }
 }
 
-pub async fn start(client: SharedClient) -> Result<ProxyHandle, std::io::Error> {
+pub async fn start(
+    client: SharedClient,
+    mixes: Option<auto_catalog::MixSource>,
+) -> Result<ProxyHandle, std::io::Error> {
     let listener = TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).await?;
     let address = listener.local_addr()?;
     debug_assert_eq!(
@@ -67,6 +71,7 @@ pub async fn start(client: SharedClient) -> Result<ProxyHandle, std::io::Error> 
     let state = ProxyState {
         token: token.clone(),
         client,
+        mixes,
     };
     let router = Router::new()
         .route("/{token}/health", get(health).head(health))
@@ -196,10 +201,11 @@ async fn auto_tracks(
     Query(query): Query<HashMap<String, String>>,
     headers: HeaderMap,
 ) -> Response<Body> {
+    let mixes = state.mixes.clone();
     auto_json(state, token, query, headers, |client, node| async move {
-        auto_catalog::tracks(&client, &node)
+        auto_catalog::tracks(&client, mixes.as_ref(), &node)
             .await
-            .map(|songs| serde_json::json!({ "songs": songs }))
+            .map(|tracks| serde_json::json!(tracks))
     })
     .await
 }
@@ -358,7 +364,9 @@ mod tests {
 
     #[tokio::test]
     async fn auto_routes_refuse_browsers_bad_nodes_and_missing_sessions() {
-        let mut proxy = start(Arc::new(RwLock::new(None))).await.expect("proxy");
+        let mut proxy = start(Arc::new(RwLock::new(None)), None)
+            .await
+            .expect("proxy");
         let http = reqwest::Client::new();
         let get = |path: &str, origin: Option<&str>| {
             let mut request = http.get(format!("{}{path}", proxy.base_url));

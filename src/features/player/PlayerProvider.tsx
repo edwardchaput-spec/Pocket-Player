@@ -1,21 +1,28 @@
 import { PropsWithChildren, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
 
 import { savePlayerSettings, saveQueueSnapshot, syncPlayQueue } from '../../lib/tauri/playback';
 import {
   configureNativePlayback,
+  nativeActionFailed,
   nativePause,
   nativePlay,
   nativeSeekTo,
+  nativeSetButtonState,
   nativeSetRepeatMode,
   nativeSetSpectrumEnabled,
+  nativeSetSystemBars,
   nativeSetVolume,
   nativeSkipTo,
   nativeStop,
   setNativeQueue,
   subscribeNativePlayback,
 } from '../../lib/tauri/nativePlayback';
+import { generateMix, setStarred } from '../../lib/tauri/library';
 import { Session } from '../../lib/tauri/types';
+import { Artwork } from '../../components/Artwork';
+import { Icon } from '../../components/Icon';
 import { AlbumLink, ArtistLink } from '../../components/LibraryLinks';
 import {
   currentDesktopWindow,
@@ -36,6 +43,7 @@ import { QueuePopover } from '../queue/QueuePopover';
 
 export function PlayerProvider({ children, session }: PropsWithChildren<{ session: Session }>) {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const audioRef = useRef<HTMLAudioElement>(null);
   const reporterRef = useRef<ScrobbleController | null>(null);
   const pendingSeekRef = useRef(0);
@@ -65,6 +73,23 @@ export function PlayerProvider({ children, session }: PropsWithChildren<{ sessio
         setVolume: nativeSetVolume,
         setRepeatMode: nativeSetRepeatMode,
         setSpectrumEnabled: nativeSetSpectrumEnabled,
+        setButtonState: nativeSetButtonState,
+        actionFailed: nativeActionFailed,
+      },
+      library: {
+        setFavourite: async (songId, favourite) => {
+          await setStarred(songId, 'song', favourite);
+          void queryClient.invalidateQueries({ queryKey: ['profile'] });
+        },
+        songMix: async (songId) => {
+          const mix = await generateMix({
+            recipe: 'songRadio',
+            seedTrackId: songId,
+            length: 50,
+            adventure: 0.5,
+          });
+          return mix.items.map((item) => item.track);
+        },
       },
       store: usePlaybackStore,
       proxyBaseUrl: session.proxyBaseUrl,
@@ -73,9 +98,13 @@ export function PlayerProvider({ children, session }: PropsWithChildren<{ sessio
     });
     nativeSyncRef.current = sync;
     void configureNativePlayback(session.proxyBaseUrl)
-      .then(() => subscribeNativePlayback((event) => sync.handleNativeEvent(event)))
-      .then(() => {
-        if (!disposed) sync.start();
+      .then(() =>
+        subscribeNativePlayback(session.profile.profileId, (event) =>
+          sync.handleNativeEvent(event),
+        ),
+      )
+      .then((carQueue) => {
+        if (!disposed) sync.start(carQueue);
       })
       .catch(() =>
         usePlaybackStore.getState().setError('Native playback could not start on this device.'),
@@ -87,7 +116,7 @@ export function PlayerProvider({ children, session }: PropsWithChildren<{ sessio
       sync.dispose();
       nativeSyncRef.current = null;
     };
-  }, [nativeAnalyser, nativeOutput, session.proxyBaseUrl, session.profile.profileId]);
+  }, [nativeAnalyser, nativeOutput, queryClient, session.proxyBaseUrl, session.profile.profileId]);
 
   const transport = useMemo<PlaybackTransport>(
     () => ({
@@ -216,7 +245,17 @@ export function PlayerProvider({ children, session }: PropsWithChildren<{ sessio
     document.documentElement.dataset.theme = state.theme;
     document.documentElement.dataset.density = state.density;
     applyCustomThemeColors(document.documentElement.style, state.customColors);
-  }, [state.theme, state.customColors, state.density]);
+    if (!nativeOutput) return;
+    const syncBars = () => {
+      const scheme = getComputedStyle(document.documentElement).colorScheme;
+      nativeSetSystemBars(scheme === 'light').catch(() => undefined);
+    };
+    syncBars();
+    // The "system" theme changes without any state change here.
+    const system = window.matchMedia?.('(prefers-color-scheme: light)');
+    system?.addEventListener('change', syncBars);
+    return () => system?.removeEventListener('change', syncBars);
+  }, [nativeOutput, state.theme, state.customColors, state.density]);
 
   useEffect(() => {
     let disposed = false;
@@ -525,15 +564,12 @@ function ActivePlayerBar({ transport, proxyBaseUrl }: PlayerBarProps) {
   if (!current) return null;
   const track = current.track;
   const playbackActive = isPlaybackActive(state.status);
-  const art = track.coverArt
-    ? `${proxyBaseUrl}/cover/${encodeURIComponent(track.coverArt)}?size=96`
-    : undefined;
 
   return (
     <footer className="player-bar" data-testid="persistent-player">
       <div className="player-track">
-        {art ? (
-          <img src={art} alt="" />
+        {track.coverArt ? (
+          <Artwork proxyBaseUrl={proxyBaseUrl} coverId={track.coverArt} size={96} alt="" />
         ) : (
           <div className="player-art-fallback" aria-hidden="true">
             ♪
@@ -563,7 +599,7 @@ function ActivePlayerBar({ transport, proxyBaseUrl }: PlayerBarProps) {
             <PlayerUtilityIcon name="shuffle" />
           </button>
           <button type="button" aria-label="Previous track" onClick={() => state.previous()}>
-            ⏮
+            <Icon name="previous" />
           </button>
           <button
             type="button"
@@ -571,10 +607,10 @@ function ActivePlayerBar({ transport, proxyBaseUrl }: PlayerBarProps) {
             aria-label={playbackActive ? 'Pause' : 'Play'}
             onClick={() => (playbackActive ? transport.pause() : transport.play())}
           >
-            {playbackActive ? 'Ⅱ' : '▶'}
+            <Icon name={playbackActive ? 'pause' : 'play'} />
           </button>
           <button type="button" aria-label="Next track" onClick={() => state.next('manual')}>
-            ⏭
+            <Icon name="next" />
           </button>
           <button
             type="button"

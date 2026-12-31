@@ -7,6 +7,7 @@ import { getGenres, queryTracks, refreshLibraryIndex } from '../../lib/tauri/lib
 import { AppError, Session, TrackSortField } from '../../lib/tauri/types';
 import { useDebouncedValue } from '../../lib/useDebouncedValue';
 import { usePlaybackStore } from '../player/playbackStore';
+import { countOf } from '../../lib/format';
 
 const PAGE_SIZE = 100;
 const SORT_OPTIONS: Array<[TrackSortField, string]> = [
@@ -144,7 +145,7 @@ export function TracksPage({ session }: { session: Session }) {
           )}
           <span>
             {tracks.data?.pages[0]
-              ? `${total.toLocaleString()} matches · indexed ${new Date(tracks.data.pages[0].refreshedAt).toLocaleString()}`
+              ? `${countOf(total, 'match', 'matches')} · indexed ${new Date(tracks.data.pages[0].refreshedAt).toLocaleString()}`
               : 'Building the searchable library index…'}
           </span>
           <button
@@ -157,7 +158,7 @@ export function TracksPage({ session }: { session: Session }) {
           </button>
         </div>
       </PageHeader>
-      <div className="library-toolbar" role="search">
+      <div className="library-toolbar tracks-toolbar" role="search">
         <label>
           <span>Search tags</span>
           <input

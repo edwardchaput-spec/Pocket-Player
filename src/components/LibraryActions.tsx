@@ -1,14 +1,10 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
-import {
-  getPlaylist,
-  getPlaylists,
-  replacePlaylist,
-  setRating,
-  setStarred,
-} from '../lib/tauri/library';
+import { usePlaybackStore } from '../features/player/playbackStore';
+import { setRating, setStarred } from '../lib/tauri/library';
 import { Song } from '../lib/tauri/types';
+import { openPlaylistPicker } from './trackSheetStore';
 
 export function FavoriteButton({
   id,
@@ -27,7 +23,10 @@ export function FavoriteButton({
     mutationFn: (next: boolean) => setStarred(id, itemType, next),
     onMutate: (next) => setActive(next),
     onError: () => setActive((value) => !value),
-    onSuccess: () => void client.invalidateQueries({ queryKey: ['profile'] }),
+    onSuccess: (_result, next) => {
+      if (itemType === 'song') usePlaybackStore.getState().setTrackStarred(id, next);
+      void client.invalidateQueries({ queryKey: ['profile'] });
+    },
   });
   return (
     <button
@@ -73,58 +72,14 @@ export function RatingControl({ id, value }: { id: string; value: number | null 
 }
 
 export function AddToPlaylistButton({ track }: { track: Song }) {
-  const [open, setOpen] = useState(false);
-  const client = useQueryClient();
-  const playlists = useQuery({
-    queryKey: ['profile', 'playlist-picker'],
-    queryFn: getPlaylists,
-    enabled: open,
-  });
-  const add = useMutation({
-    mutationFn: async (playlistId: string) => {
-      const playlist = await getPlaylist(playlistId);
-      return replacePlaylist(playlistId, null, [
-        ...playlist.songs.map((song) => song.id),
-        track.id,
-      ]);
-    },
-    onSuccess: () => {
-      setOpen(false);
-      void client.invalidateQueries({ queryKey: ['profile'] });
-    },
-  });
   return (
-    <span className="playlist-picker">
-      <button
-        type="button"
-        title="Add to playlist"
-        aria-expanded={open}
-        onClick={() => setOpen((value) => !value)}
-      >
-        ≡+
-      </button>
-      {open && (
-        <span className="playlist-picker-menu">
-          {playlists.isPending ? (
-            <small>Loading…</small>
-          ) : playlists.isError ? (
-            <small>{playlists.error.message}</small>
-          ) : playlists.data.length === 0 ? (
-            <small>No playlists</small>
-          ) : (
-            playlists.data.map((playlist) => (
-              <button
-                key={playlist.id}
-                type="button"
-                disabled={add.isPending}
-                onClick={() => add.mutate(playlist.id)}
-              >
-                {playlist.name}
-              </button>
-            ))
-          )}
-        </span>
-      )}
-    </span>
+    <button
+      type="button"
+      title="Add to playlist"
+      aria-label={`Add ${track.title} to playlist`}
+      onClick={() => openPlaylistPicker([track], track.title)}
+    >
+      ≡+
+    </button>
   );
 }

@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { EmptyState, ErrorState, PageHeader } from '../../components/AsyncState';
 import { getGenres } from '../../lib/tauri/library';
 import { Session } from '../../lib/tauri/types';
+import { countOf } from '../../lib/format';
 
 export function GenresPage({ session }: { session: Session }) {
   const query = useQuery({
@@ -36,8 +37,7 @@ export function GenresPage({ session }: { session: Session }) {
             >
               <strong>{genre.value}</strong>
               <span>
-                {genre.songCount?.toLocaleString() ?? 0} tracks ·{' '}
-                {genre.albumCount?.toLocaleString() ?? 0} albums
+                {countOf(genre.songCount ?? 0, 'track')} · {countOf(genre.albumCount ?? 0, 'album')}
               </span>
             </Link>
           ))}

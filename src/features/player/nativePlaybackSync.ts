@@ -1,6 +1,12 @@
-import type { NativePlaybackEvent, NativeQueueItem } from '../../lib/tauri/nativePlayback';
+import type {
+  NativeButtonState,
+  NativeCarQueue,
+  NativePlaybackEvent,
+  NativeQueueItem,
+} from '../../lib/tauri/nativePlayback';
+import type { Song } from '../../lib/tauri/types';
 import { NativeSpectrumAnalyser } from './nativeAnalyser';
-import type { QueueItem } from './queue';
+import { queueItem, type QueueItem } from './queue';
 import { currentQueueItem, type PlaybackStatus, type PlaybackState } from './playbackStore';
 import type { ScrobbleController } from './ScrobbleController';
 import { createTrackReporter, finishTrackReporter, recordTrackError } from './trackReporter';
@@ -20,6 +26,14 @@ export interface NativePlaybackApi {
   setVolume: (volume: number) => Promise<void>;
   setRepeatMode: (mode: PlaybackState['repeatMode']) => Promise<void>;
   setSpectrumEnabled: (enabled: boolean) => Promise<void>;
+  setButtonState: (state: NativeButtonState) => Promise<void>;
+  actionFailed: (action: 'favourite' | 'mix') => Promise<void>;
+}
+
+/** Library work behind the car's Now Playing buttons. */
+export interface NativeLibraryActions {
+  setFavourite: (songId: string, favourite: boolean) => Promise<void>;
+  songMix: (songId: string) => Promise<Song[]>;
 }
 
 export interface PlaybackStoreAccess {
@@ -29,6 +43,7 @@ export interface PlaybackStoreAccess {
 
 interface SyncOptions {
   api: NativePlaybackApi;
+  library: NativeLibraryActions;
   store: PlaybackStoreAccess;
   proxyBaseUrl: string;
   profileId: string;
@@ -59,6 +74,9 @@ export class NativePlaybackSync {
   private endedHandled = false;
   private wasPlaying = false;
   private spectrumEnabled = false;
+  private pushedButtons = '';
+  private mixPending = false;
+  private mixOccurrences = new Set<string>();
   private reporter: ScrobbleController | null = null;
   private reporterItem: QueueItem | null = null;
   private unsubscribe: (() => void) | null = null;
@@ -70,12 +88,17 @@ export class NativePlaybackSync {
     this.reporterFactory = options.reporterFactory ?? createTrackReporter;
   }
 
-  start(): void {
+  /** `carQueue` is what the car was already playing; it replaces the saved queue. */
+  start(carQueue: NativeCarQueue | null = null): void {
+    if (carQueue) this.takeOver(carQueue);
     const state = this.store.getState();
     this.syncQueue(state, true);
     void this.api.setVolume(nativeVolume(state)).catch(() => undefined);
     void this.api.setRepeatMode(state.repeatMode).catch(() => undefined);
     this.syncReporter(state);
+    if (carQueue?.playbackSessionId)
+      this.reporter?.resume(carQueue.listenedMs / 1000, carQueue.completed);
+    this.syncButtons(state);
     this.unsubscribe = this.store.subscribe((next, previous) => this.onStore(next, previous));
   }
 
@@ -83,6 +106,27 @@ export class NativePlaybackSync {
     this.unsubscribe?.();
     this.unsubscribe = null;
     this.finishReporter();
+  }
+
+  /** Mirrors the native queue into the store without interrupting it. */
+  private takeOver(car: NativeCarQueue) {
+    const items = car.songs.map(queueItem);
+    const current = items[car.index]!;
+    if (car.playbackSessionId) current.playbackSessionId = car.playbackSessionId;
+    const state = this.store.getState();
+    state.hydrateQueue({
+      items,
+      unshuffledOccurrenceIds:
+        car.unshuffled?.flatMap((index) => items[index]?.occurrenceId ?? []) ?? null,
+      currentIndex: car.index,
+      position: car.positionMs / 1000,
+      repeatMode: car.repeatMode,
+      shuffleMode: car.unshuffled != null,
+    });
+    state.setStatus(car.playing ? 'playing' : 'paused');
+    if (car.mix)
+      this.mixOccurrences = new Set(items.slice(car.index).map((item) => item.occurrenceId));
+    this.adoptExternalQueue = true;
   }
 
   /** Transport used by the player bar and desktop-style controls. */
@@ -118,8 +162,12 @@ export class NativePlaybackSync {
         this.options.analyser.applyFrame(event.frequency, event.waveform);
         return;
       case 'externalQueue':
-        this.adoptExternalQueue = true;
+        // With shuffle on, the store reorders the list, so native needs it back.
+        this.adoptExternalQueue = !state.shuffleMode;
         state.replaceAndPlay(event.songs, event.index);
+        return;
+      case 'action':
+        this.onAction(event.action, state);
         return;
       case 'error': {
         const current = currentQueueItem(state);
@@ -136,6 +184,76 @@ export class NativePlaybackSync {
         this.onNativeState(event, state);
         return;
     }
+  }
+
+  private onAction(
+    action: Extract<NativePlaybackEvent, { type: 'action' }>['action'],
+    state: PlaybackState,
+  ) {
+    const track = currentQueueItem(state)?.track;
+    if (!track) return;
+    switch (action) {
+      case 'shuffle':
+        state.toggleShuffle();
+        return;
+      case 'repeat':
+        state.cycleRepeat();
+        return;
+      case 'favourite': {
+        const favourite = !track.starred;
+        state.setTrackStarred(track.id, favourite);
+        void this.options.library.setFavourite(track.id, favourite).catch(() => {
+          this.store.getState().setTrackStarred(track.id, !favourite);
+          void this.api.actionFailed('favourite').catch(() => undefined);
+        });
+        return;
+      }
+      case 'mix':
+        void this.startMix(track.id);
+        return;
+    }
+  }
+
+  /** Replaces what comes next with songs like the current one, without a gap. */
+  private async startMix(songId: string) {
+    if (this.mixPending) return;
+    this.mixPending = true;
+    try {
+      const tracks = (await this.options.library.songMix(songId)).filter(
+        (track) => track.id !== songId,
+      );
+      const state = this.store.getState();
+      if (tracks.length === 0 || state.currentIndex == null) throw new Error('empty mix');
+      const played = state.currentIndex;
+      state.replaceUpcoming(tracks);
+      // Repeating one song would never reach the mix.
+      if (state.repeatMode === 'one') state.cycleRepeat();
+      this.mixOccurrences = new Set(
+        this.store
+          .getState()
+          .queue.slice(played)
+          .map((item) => item.occurrenceId),
+      );
+      this.syncButtons(this.store.getState());
+    } catch {
+      void this.api.actionFailed('mix').catch(() => undefined);
+    } finally {
+      this.mixPending = false;
+    }
+  }
+
+  private syncButtons(state: PlaybackState) {
+    const current = currentQueueItem(state);
+    const buttons: NativeButtonState = {
+      songId: current?.track.id ?? null,
+      favourite: Boolean(current?.track.starred),
+      shuffle: state.shuffleMode,
+      mix: current != null && this.mixOccurrences.has(current.occurrenceId),
+    };
+    const signature = JSON.stringify(buttons);
+    if (signature === this.pushedButtons) return;
+    this.pushedButtons = signature;
+    void this.api.setButtonState(buttons).catch(() => undefined);
   }
 
   private onTransition(
@@ -201,6 +319,7 @@ export class NativePlaybackSync {
       void this.api.setRepeatMode(state.repeatMode).catch(() => undefined);
     }
     this.syncReporter(state);
+    this.syncButtons(state);
   }
 
   private syncQueue(state: PlaybackState, initial: boolean) {
@@ -279,6 +398,7 @@ export class NativePlaybackSync {
       artworkUrl: track.coverArt
         ? `${base}/cover/${encodeURIComponent(track.coverArt)}?size=512`
         : null,
+      starred: Boolean(track.starred),
     };
   }
 }

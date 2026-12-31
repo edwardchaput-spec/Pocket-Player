@@ -11,7 +11,7 @@ use tokio::sync::{Mutex, RwLock};
 use crate::{
     error::{AppError, AppResult},
     local_data::LocalDatabase,
-    navidrome::{NavidromeClient, Song},
+    navidrome::{AlbumSummary, NavidromeClient, Song},
 };
 
 const INDEX_BATCH_SIZE: u32 = 500;
@@ -242,6 +242,27 @@ impl LibraryIndex {
         })
     }
 
+    pub async fn albums_by_tag(
+        &self,
+        client: &NavidromeClient,
+        profile_id: &str,
+        tag: &str,
+        size: usize,
+        offset: usize,
+    ) -> AppResult<Vec<AlbumSummary>> {
+        if self.data.read().await.is_none() {
+            self.refresh(client, profile_id).await?;
+        }
+        let index = self.data.read().await.clone();
+        Ok(index
+            .map(|index| index.albums_by_tag(tag))
+            .unwrap_or_default()
+            .into_iter()
+            .skip(offset)
+            .take(size.clamp(1, 500))
+            .collect())
+    }
+
     pub async fn all_songs(
         &self,
         client: &NavidromeClient,
@@ -325,6 +346,58 @@ impl IndexedLibrary {
             tag_tracks,
             refreshed_at,
         }
+    }
+}
+
+impl IndexedLibrary {
+    /// Every album with a matching track, by name. The track count is of the
+    /// whole album, as it is everywhere else.
+    fn albums_by_tag(&self, tag: &str) -> Vec<AlbumSummary> {
+        let mut albums: HashMap<&str, AlbumSummary> = HashMap::new();
+        let matching = self.tag_tracks.get(&tag.trim().to_lowercase());
+        for song in matching
+            .into_iter()
+            .flatten()
+            .filter_map(|track| self.tracks.get(*track))
+            .map(|track| &track.song)
+        {
+            let (Some(id), Some(name)) = (song.album_id.as_deref(), song.album.as_deref()) else {
+                continue;
+            };
+            albums.entry(id).or_insert_with(|| {
+                // A track's own artist may only be a guest on the album.
+                let album_artist = song.display_album_artist.clone();
+                let same_artist = album_artist.is_none() || album_artist == song.artist;
+                AlbumSummary {
+                    id: id.to_owned(),
+                    name: name.to_owned(),
+                    artist: album_artist.or_else(|| song.artist.clone()),
+                    artist_id: song.artist_id.clone().filter(|_| same_artist),
+                    cover_art: song.cover_art.clone(),
+                    year: song.year,
+                    genre: song.genre.clone(),
+                    duration: None,
+                    song_count: Some(0),
+                    play_count: None,
+                    user_rating: None,
+                    starred: None,
+                }
+            });
+        }
+        for track in &self.tracks {
+            if let Some(count) = track
+                .song
+                .album_id
+                .as_deref()
+                .and_then(|id| albums.get_mut(id))
+                .and_then(|album| album.song_count.as_mut())
+            {
+                *count += 1;
+            }
+        }
+        let mut albums: Vec<AlbumSummary> = albums.into_values().collect();
+        albums.sort_by_cached_key(|album| (album.name.to_lowercase(), album.id.clone()));
+        albums
     }
 }
 
@@ -516,6 +589,48 @@ mod tests {
             "moods": ["Energetic"]
         }))
         .expect("song fixture")
+    }
+
+    #[test]
+    fn albums_by_tag_lists_each_album_once_with_its_full_track_count() {
+        let track = |id: &str, album: &str, mood: &str, artist: &str| -> Song {
+            serde_json::from_value(serde_json::json!({
+                "id": id, "title": id, "albumId": format!("id:{album}"), "album": album,
+                "artist": artist, "artistId": artist, "displayAlbumArtist": "Band",
+                "coverArt": "cover", "moods": [mood]
+            }))
+            .expect("song fixture")
+        };
+        let index = IndexedLibrary::new(
+            vec![
+                track("1", "Zebra", "Calm", "Guest"),
+                track("2", "Zebra", "Calm", "Band"),
+                track("3", "Zebra", "Loud", "Band"),
+                track("4", "apple", "Calm", "Band"),
+                track("5", "Other", "Loud", "Band"),
+            ],
+            "now".to_owned(),
+        );
+        let albums = index.albums_by_tag(" calm ");
+        let summary: Vec<_> = albums
+            .iter()
+            .map(|album| {
+                (
+                    album.id.as_str(),
+                    album.song_count,
+                    album.artist_id.as_deref(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            summary,
+            [
+                ("id:apple", Some(1), Some("Band")),
+                ("id:Zebra", Some(3), None)
+            ]
+        );
+        assert_eq!(albums[1].artist.as_deref(), Some("Band"));
+        assert!(index.albums_by_tag("missing").is_empty());
     }
 
     #[test]

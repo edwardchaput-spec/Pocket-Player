@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom';
 import { EmptyState, ErrorState, PageHeader } from '../../components/AsyncState';
 import { getTags } from '../../lib/tauri/library';
 import { Session } from '../../lib/tauri/types';
+import { countOf } from '../../lib/format';
 
 export function TagsPage({ session }: { session: Session }) {
   const [filter, setFilter] = useState('');
@@ -61,7 +62,7 @@ export function TagsPage({ session }: { session: Session }) {
               <strong>{tag.name}</strong>
               <span>{tag.categories.join(' · ')}</span>
               <small>
-                {tag.songCount.toLocaleString()} tracks · {tag.albumCount.toLocaleString()} albums
+                {countOf(tag.songCount, 'track')} · {countOf(tag.albumCount, 'album')}
               </small>
             </Link>
           ))}

@@ -7,10 +7,11 @@
 - Runtime model: local installed application connecting to an existing Navidrome server
 - Architecture style: Tauri 2 application with a React/TypeScript webview and a Rust backend
 - Initial server protocol: supported Subsonic/OpenSubsonic-compatible REST endpoints exposed by Navidrome
-- Stable package identifier: `com.burtonsvilla.navidrome-desktop`
+- Stable package identifier on Windows: `com.burtonsvilla.navidrome-desktop`
+- Stable application ID on Android: `com.burtonsvilla.pocketplayer` (`src-tauri/tauri.android.conf.json`)
 - Internal Subsonic client identifier: `burtonsvilla-desktop`
 
-The existing package identifier is retained so upgrades preserve local settings and credentials. Publisher identity, public release naming, and long-term version policy remain owner decisions before broad distribution.
+The existing Windows identifier is retained so upgrades preserve local settings and credentials. Publisher identity, public release naming, and long-term version policy remain owner decisions before broad distribution.
 
 ## 1. Architectural decision summary
 
@@ -208,7 +209,7 @@ sequenceDiagram
 
 ### 7.3 Credential storage
 
-Use a Rust-owned platform credential strategy. Windows uses a native Credential Manager entry. Android encrypts the password with a non-exportable Android Keystore key through a Rust-only plugin bridge ([ADR-012](docs/decisions/ADR-012-android-keystore-credentials.md)). Targets without a platform store fall back to process memory and force `remember_credential` off.
+Use a Rust-owned platform credential strategy. Windows uses a native Credential Manager entry. Android encrypts the password with a non-exportable Android Keystore key through a Rust-only plugin bridge ([ADR-012](docs/decisions/ADR-012-android-keystore-credentials.md)). Targets without a platform store fall back to process memory and force `remember_credential` off. When a car starts the Android media service while the app is closed, the service passes the remembered password to Rust in process ([ADR-013](docs/decisions/ADR-013-car-start-without-the-app.md)).
 
 Recommended coordinates:
 
@@ -1019,6 +1020,7 @@ navidrome-desktop/
       lib.rs
       main.rs
       app_state.rs
+      session_core.rs
       commands/
         mod.rs
         auth.rs

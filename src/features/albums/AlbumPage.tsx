@@ -5,8 +5,9 @@ import { Artwork } from '../../components/Artwork';
 import { EmptyState, ErrorState } from '../../components/AsyncState';
 import { FavoriteButton, RatingControl } from '../../components/LibraryActions';
 import { ArtistLink, TagLink } from '../../components/LibraryLinks';
+import { openPlaylistPicker } from '../../components/trackSheetStore';
 import { TrackTable } from '../../components/TrackTable';
-import { formatDuration } from '../../lib/format';
+import { countOf, formatDuration } from '../../lib/format';
 import { getAlbum } from '../../lib/tauri/library';
 import { AppError, Session } from '../../lib/tauri/types';
 import { usePlaybackStore } from '../player/playbackStore';
@@ -58,7 +59,7 @@ export function AlbumPage({ session }: { session: Session }) {
               </>
             )}
             {' · '}
-            {album.songCount ? `${album.songCount} songs` : 'Track count unknown'}
+            {album.songCount ? countOf(album.songCount, 'song') : 'Track count unknown'}
             {' · '}
             {formatDuration(album.duration)}
           </p>
@@ -69,7 +70,7 @@ export function AlbumPage({ session }: { session: Session }) {
               disabled={tracks.length === 0}
               onClick={() => replaceAndPlay(tracks)}
             >
-              ▶ Play album
+              Play
             </button>
             <button
               className="secondary-button"
@@ -78,6 +79,14 @@ export function AlbumPage({ session }: { session: Session }) {
               onClick={() => shuffleAndPlay(tracks)}
             >
               Shuffle all
+            </button>
+            <button
+              className="secondary-button"
+              type="button"
+              disabled={tracks.length === 0}
+              onClick={() => openPlaylistPicker(tracks, album.name)}
+            >
+              Add to playlist
             </button>
             <FavoriteButton
               id={album.id}

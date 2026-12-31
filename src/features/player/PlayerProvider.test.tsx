@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -33,7 +34,7 @@ const nativeMocks = vi.hoisted(() => {
   const ok = () => vi.fn((...args: unknown[]) => Promise.resolve(args.length));
   return {
     configureNativePlayback: ok(),
-    subscribeNativePlayback: ok(),
+    subscribeNativePlayback: vi.fn(() => Promise.resolve(null)),
     setNativeQueue: ok(),
     nativePlay: ok(),
     nativePause: ok(),
@@ -43,6 +44,9 @@ const nativeMocks = vi.hoisted(() => {
     nativeSetVolume: ok(),
     nativeSetRepeatMode: ok(),
     nativeSetSpectrumEnabled: ok(),
+    nativeSetSystemBars: ok(),
+    nativeSetButtonState: ok(),
+    nativeActionFailed: ok(),
   };
 });
 
@@ -246,6 +250,7 @@ describe('PlayerProvider on Android', () => {
     expect(container.querySelector('audio')).toBeNull();
     await waitFor(() => expect(nativeMocks.setNativeQueue).toHaveBeenCalled());
     expect(nativeMocks.configureNativePlayback).toHaveBeenCalledWith(sessionFixture.proxyBaseUrl);
+    expect(nativeMocks.nativeSetSystemBars).toHaveBeenCalledWith(false);
     expect(nativeMocks.setNativeQueue.mock.calls[0]![0]).toMatchObject({
       startIndex: 0,
       positionMs: 7000,
@@ -261,10 +266,12 @@ describe('PlayerProvider on Android', () => {
 
 function renderPlayer(session: Session) {
   return render(
-    <MemoryRouter>
-      <PlayerProvider session={session}>
-        <main>Library</main>
-      </PlayerProvider>
-    </MemoryRouter>,
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter>
+        <PlayerProvider session={session}>
+          <main>Library</main>
+        </PlayerProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
   );
 }

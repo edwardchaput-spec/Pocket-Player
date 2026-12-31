@@ -289,6 +289,32 @@ pub async fn songs_by_genre(
 }
 
 #[tauri::command]
+pub async fn albums_by_genre(
+    state: State<'_, AppState>,
+    genre: String,
+    size: u32,
+    offset: u32,
+) -> AppResult<Vec<AlbumSummary>> {
+    let client = state.client().await.ok_or_else(AppError::no_session)?;
+    client.get_albums_by_genre(&genre, size, offset).await
+}
+
+#[tauri::command]
+pub async fn albums_by_tag(
+    state: State<'_, AppState>,
+    tag: String,
+    size: usize,
+    offset: usize,
+) -> AppResult<Vec<AlbumSummary>> {
+    let client = state.client().await.ok_or_else(AppError::no_session)?;
+    let profile_id = active_profile_id(&state).await?;
+    state
+        .library_index
+        .albums_by_tag(&client, &profile_id, &tag, size, offset)
+        .await
+}
+
+#[tauri::command]
 pub async fn starred(state: State<'_, AppState>) -> AppResult<SearchResults> {
     let client = state.client().await.ok_or_else(AppError::no_session)?;
     client.get_starred().await
@@ -479,6 +505,29 @@ pub async fn replace_playlist(
     let client = state.client().await.ok_or_else(AppError::no_session)?;
     client
         .replace_playlist(&playlist_id, name.as_deref(), &song_ids)
+        .await
+}
+
+#[tauri::command]
+pub async fn add_to_playlist(
+    state: State<'_, AppState>,
+    playlist_id: String,
+    song_ids: Vec<String>,
+) -> AppResult<()> {
+    let client = state.client().await.ok_or_else(AppError::no_session)?;
+    client.add_to_playlist(&playlist_id, &song_ids).await
+}
+
+#[tauri::command]
+pub async fn remove_from_playlist(
+    state: State<'_, AppState>,
+    playlist_id: String,
+    index: usize,
+    song_id: String,
+) -> AppResult<()> {
+    let client = state.client().await.ok_or_else(AppError::no_session)?;
+    client
+        .remove_from_playlist(&playlist_id, index, &song_id)
         .await
 }
 

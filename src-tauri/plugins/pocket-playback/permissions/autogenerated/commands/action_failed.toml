@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-action-failed"
+description = "Enables the action_failed command without any pre-configured scope."
+commands.allow = ["action_failed"]
+
+[[permission]]
+identifier = "deny-action-failed"
+description = "Denies the action_failed command without any pre-configured scope."
+commands.deny = ["action_failed"]

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Matches the app's light theme in src/styles/global.css. -->
+<resources>
+    <color name="pocket_widget_surface">#FBF7F0</color>
+    <color name="pocket_widget_text">#221C15</color>
+    <color name="pocket_widget_text_muted">#6B5F50</color>
+    <color name="pocket_widget_accent">#B9561D</color>
+    <color name="pocket_widget_on_accent">#FFF8EF</color>
+</resources>

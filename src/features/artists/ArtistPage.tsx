@@ -3,10 +3,14 @@ import { useParams } from 'react-router-dom';
 
 import { AlbumGrid } from '../../components/AlbumGrid';
 import { EmptyState, ErrorState } from '../../components/AsyncState';
+import { BrowseViewSwitch } from '../../components/BrowseViewSwitch';
+import { useBrowseView } from '../../components/browseViewStore';
 import { FavoriteButton, RatingControl } from '../../components/LibraryActions';
+import { TrackTable } from '../../components/TrackTable';
 import { getArtist, getArtistSongs } from '../../lib/tauri/library';
 import { Session } from '../../lib/tauri/types';
 import { usePlaybackStore } from '../player/playbackStore';
+import { countOf } from '../../lib/format';
 
 type ArtistPlaybackAction = 'play' | 'shuffle';
 interface ArtistPlaybackRequest {
@@ -20,6 +24,12 @@ export function ArtistPage({ session }: { session: Session }) {
     queryKey: ['profile', session.profile.profileId, 'artist', artistId],
     queryFn: () => getArtist(artistId),
     enabled: Boolean(artistId),
+  });
+  const view = useBrowseView((state) => state.views.artist);
+  const tracks = useQuery({
+    queryKey: ['profile', session.profile.profileId, 'artist', artistId, 'tracks'],
+    queryFn: () => getArtistSongs(artistId),
+    enabled: Boolean(artistId) && view === 'tracks',
   });
   const playback = usePlaybackStore();
   const loadSongs = useMutation({
@@ -52,7 +62,7 @@ export function ArtistPage({ session }: { session: Session }) {
         <div>
           <p className="eyebrow">Artist</p>
           <h1>{artist.name}</h1>
-          <p className="muted">{artist.albumCount ?? artist.albums.length} albums</p>
+          <p className="muted">{countOf(artist.albumCount ?? artist.albums.length, 'album')}</p>
         </div>
         <div className="button-row">
           <button
@@ -63,7 +73,7 @@ export function ArtistPage({ session }: { session: Session }) {
           >
             {loadSongs.isPending && loadSongs.variables.action === 'play'
               ? 'Loading tracks…'
-              : '▶ Play all'}
+              : 'Play all'}
           </button>
           <button
             className="secondary-button"
@@ -94,10 +104,27 @@ export function ArtistPage({ session }: { session: Session }) {
           Navidrome returned no playable tracks for {artist.name}.
         </p>
       )}
-      {artist.albums.length ? (
-        <AlbumGrid albums={artist.albums} proxyBaseUrl={session.proxyBaseUrl} />
-      ) : (
+      <BrowseViewSwitch kind="artist" />
+      {artist.albums.length === 0 ? (
         <EmptyState title="No albums" detail="Navidrome returned no albums for this artist." />
+      ) : view === 'albums' ? (
+        <AlbumGrid albums={artist.albums} proxyBaseUrl={session.proxyBaseUrl} />
+      ) : tracks.isPending ? (
+        <div className="state-panel">
+          <p>Loading tracks…</p>
+        </div>
+      ) : tracks.isError ? (
+        <ErrorState message={tracks.error.message} retry={() => void tracks.refetch()} />
+      ) : tracks.data.length === 0 ? (
+        <EmptyState title="No tracks" detail="Navidrome returned no tracks for this artist." />
+      ) : (
+        <TrackTable
+          detailed
+          tracks={tracks.data}
+          onPlay={(index, displayedTracks) => playback.replaceAndPlay(displayedTracks, index)}
+          onPlayNext={(track) => playback.playNext([track])}
+          onAddToQueue={(track) => playback.append([track])}
+        />
       )}
     </main>
   );

@@ -15,6 +15,9 @@ Allows the main window to drive native Android playback.
 - `allow-set-repeat-mode`
 - `allow-set-spectrum-enabled`
 - `allow-stop`
+- `allow-set-system-bars`
+- `allow-set-button-state`
+- `allow-action-failed`
 
 ## Permission Table
 
@@ -24,6 +27,32 @@ Allows the main window to drive native Android playback.
 <th>Description</th>
 </tr>
 
+
+<tr>
+<td>
+
+`pocket-playback:allow-action-failed`
+
+</td>
+<td>
+
+Enables the action_failed command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`pocket-playback:deny-action-failed`
+
+</td>
+<td>
+
+Denies the action_failed command without any pre-configured scope.
+
+</td>
+</tr>
 
 <tr>
 <td>
@@ -132,6 +161,32 @@ Denies the seek_to command without any pre-configured scope.
 <tr>
 <td>
 
+`pocket-playback:allow-set-button-state`
+
+</td>
+<td>
+
+Enables the set_button_state command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`pocket-playback:deny-set-button-state`
+
+</td>
+<td>
+
+Denies the set_button_state command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
 `pocket-playback:allow-set-queue`
 
 </td>
@@ -203,6 +258,32 @@ Enables the set_spectrum_enabled command without any pre-configured scope.
 <td>
 
 Denies the set_spectrum_enabled command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`pocket-playback:allow-set-system-bars`
+
+</td>
+<td>
+
+Enables the set_system_bars command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`pocket-playback:deny-set-system-bars`
+
+</td>
+<td>
+
+Denies the set_system_bars command without any pre-configured scope.
 
 </td>
 </tr>

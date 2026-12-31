@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="pocket_widget_radius">20dp</dimen>
+    <dimen name="pocket_widget_artwork">56dp</dimen>
+    <dimen name="pocket_widget_artwork_radius">10dp</dimen>
+</resources>

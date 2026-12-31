@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom';
 import { EmptyState, ErrorState, PageHeader } from '../../components/AsyncState';
 import { getArtists } from '../../lib/tauri/library';
 import { Session } from '../../lib/tauri/types';
+import { countOf } from '../../lib/format';
 
 export function ArtistsPage({ session }: { session: Session }) {
   const [filter, setFilter] = useState('');
@@ -54,7 +55,7 @@ export function ArtistsPage({ session }: { session: Session }) {
             >
               <span aria-hidden="true">♪</span>
               <strong>{artist.name}</strong>
-              <small>{artist.albumCount ?? 0} albums</small>
+              <small>{countOf(artist.albumCount ?? 0, 'album')}</small>
             </Link>
           ))}
         </div>

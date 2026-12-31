@@ -96,6 +96,35 @@ async fn newest_albums_are_typed_and_paginated() {
 }
 
 #[tokio::test]
+async fn genre_albums_are_filtered_by_the_server() {
+    let server = MockServer::start_async().await;
+    let mock = server
+        .mock_async(|when, then| {
+            when.method(GET)
+                .path("/rest/getAlbumList2.view")
+                .query_param("type", "byGenre")
+                .query_param("genre", "Drum & Bass")
+                .query_param("size", "48")
+                .query_param("offset", "96");
+            then.status(200).json_body(json!({
+                "subsonic-response": {
+                    "status": "ok",
+                    "albumList2": {"album": [{"id": "opaque:album", "name": "Album"}]}
+                }
+            }));
+        })
+        .await;
+    let client = client(&server);
+    let albums = client
+        .get_albums_by_genre("Drum & Bass", 48, 96)
+        .await
+        .expect("albums");
+    assert_eq!(albums[0].id, "opaque:album");
+    mock.assert_async().await;
+    assert!(client.get_albums_by_genre(" ", 48, 0).await.is_err());
+}
+
+#[tokio::test]
 async fn album_detail_includes_opaque_track_ids() {
     let server = MockServer::start_async().await;
     server
@@ -461,4 +490,63 @@ async fn now_playing_and_completed_scrobble_use_distinct_submission_values() {
     client.scrobble("song-id", true).await.expect("completed");
     now_playing.assert_calls_async(1).await;
     completed.assert_calls_async(1).await;
+}
+
+#[tokio::test]
+async fn playlist_append_sends_only_the_new_tracks() {
+    let server = MockServer::start_async().await;
+    let mock = server
+        .mock_async(|when, then| {
+            when.method(GET)
+                .path("/rest/updatePlaylist.view")
+                .query_param("playlistId", "playlist:opaque")
+                .query_param("songIdToAdd", "song:new");
+            then.status(200).json_body(json!({
+                "subsonic-response": { "status": "ok", "version": "1.16.1" }
+            }));
+        })
+        .await;
+    client(&server)
+        .add_to_playlist("playlist:opaque", &["song:new".to_owned()])
+        .await
+        .expect("append succeeds");
+    mock.assert_async().await;
+}
+
+#[tokio::test]
+async fn playlist_removal_refuses_a_position_that_moved() {
+    let server = MockServer::start_async().await;
+    server
+        .mock_async(|when, then| {
+            when.method(GET).path("/rest/getPlaylist.view");
+            then.status(200).json_body(json!({
+                "subsonic-response": { "status": "ok", "version": "1.16.1", "playlist": {
+                    "id": "playlist:opaque", "name": "Mix",
+                    "entry": [{ "id": "song:a", "title": "A" }, { "id": "song:b", "title": "B" }]
+                }}
+            }));
+        })
+        .await;
+    let update = server
+        .mock_async(|when, then| {
+            when.method(GET)
+                .path("/rest/updatePlaylist.view")
+                .query_param("songIndexToRemove", "1");
+            then.status(200).json_body(json!({
+                "subsonic-response": { "status": "ok", "version": "1.16.1" }
+            }));
+        })
+        .await;
+    let client = client(&server);
+    assert!(
+        client
+            .remove_from_playlist("playlist:opaque", 1, "song:a")
+            .await
+            .is_err()
+    );
+    client
+        .remove_from_playlist("playlist:opaque", 1, "song:b")
+        .await
+        .expect("removal succeeds");
+    update.assert_calls_async(1).await;
 }

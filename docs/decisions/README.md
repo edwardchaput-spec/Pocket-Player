@@ -18,6 +18,7 @@ Architecture decision records preserve the context, alternatives, and consequenc
 | [ADR-010](ADR-010-android-adaptive-shell.md)                   | Accepted | Share one adaptive route and playback shell across Windows and Android           |
 | [ADR-011](ADR-011-android-native-playback-and-android-auto.md) | Accepted | Native Media3 playback output on Android for background audio and Android Auto   |
 | [ADR-012](ADR-012-android-keystore-credentials.md)             | Accepted | Remember Android passwords with an Android Keystore key reachable only from Rust |
+| [ADR-013](ADR-013-car-start-without-the-app.md)                | Accepted | Let Android Auto sign in and play while the phone app is closed                  |
 
 ADR-001 through ADR-006 currently live in the [architecture decision summary](../../ARCHITECTURE.md#21-architecture-decisions-and-trade-offs). New decisions should use a dedicated file in this directory and be added to this index.
 

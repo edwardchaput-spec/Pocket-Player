@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app mark on its tile: BrandMark.tsx draws the same paths. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="@dimen/pocket_widget_artwork"
+    android:height="@dimen/pocket_widget_artwork"
+    android:viewportWidth="64"
+    android:viewportHeight="64">
+    <path
+        android:fillColor="#E0783A"
+        android:pathData="M12,0H52A12,12 0,0 1,64 12V52A12,12 0,0 1,52 64H12A12,12 0,0 1,0 52V12A12,12 0,0 1,12 0Z" />
+    <path
+        android:fillColor="#1A120B"
+        android:fillType="evenOdd"
+        android:pathData="M24.7,13.1A3,3 0,0 1,30.6 13.1V42.7A11.2,11.2 0,1 1,24.7 32.8ZM16,42.7a3.4,3.4 0,1 0,6.8 0a3.4,3.4 0,1 0,-6.8 0Z" />
+    <path
+        android:fillColor="#F6EEDF"
+        android:pathData="M33,15.1A2.8,2.8 0,0 1,37.3 12.6L52,21.1A2.8,2.8 0,0 1,52 26L37.3,34.5A2.8,2.8 0,0 1,33 32.1Z" />
+</vector>

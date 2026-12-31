@@ -8,8 +8,8 @@ use crate::{
     profile::SafeProfile,
 };
 
-const STORE_FILE: &str = "settings.json";
-const PROFILE_KEY: &str = "currentProfile";
+pub(crate) const STORE_FILE: &str = "settings.json";
+pub(crate) const PROFILE_KEY: &str = "currentProfile";
 const PLAYER_KEY: &str = "player";
 const QUEUE_KEY: &str = "queue";
 

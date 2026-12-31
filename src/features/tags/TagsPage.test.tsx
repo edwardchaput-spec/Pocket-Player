@@ -4,13 +4,15 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { getTags, queryTracks } from '../../lib/tauri/library';
-import { sessionFixture, songsFixture } from '../../test/fixtures';
+import { useBrowseView } from '../../components/browseViewStore';
+import { getAlbumsByTag, getTags, queryTracks } from '../../lib/tauri/library';
+import { albumsFixture, sessionFixture, songsFixture } from '../../test/fixtures';
 import { usePlaybackStore } from '../player/playbackStore';
 import { TagPage } from './TagPage';
 import { TagsPage } from './TagsPage';
 
 vi.mock('../../lib/tauri/library', () => ({
+  getAlbumsByTag: vi.fn(),
   getTags: vi.fn(),
   queryTracks: vi.fn(),
   setRating: vi.fn(() => Promise.resolve()),
@@ -36,6 +38,7 @@ describe('tag navigation', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     usePlaybackStore.setState(usePlaybackStore.getInitialState(), true);
+    useBrowseView.setState(useBrowseView.getInitialState(), true);
   });
 
   it('lists indexed tags with counts and exact detail links', async () => {
@@ -70,6 +73,22 @@ describe('tag navigation', () => {
     const artistLink = await screen.findByRole('link', { name: 'First Artist' });
     expect(queryTracks).toHaveBeenCalledWith(expect.objectContaining({ tag: 'Dream Pop' }));
     expect(artistLink).toHaveAttribute('href', '/artists/artist%3Aone');
+  });
+
+  it('shows the albums of a tag', async () => {
+    vi.mocked(queryTracks).mockResolvedValue({
+      tracks: songsFixture,
+      total: songsFixture.length,
+      refreshedAt: '2026-08-18T00:00:00Z',
+    });
+    vi.mocked(getAlbumsByTag).mockResolvedValue(albumsFixture);
+    const user = userEvent.setup();
+    renderRoute('/tags/Dream%20Pop');
+
+    await user.click(await screen.findByRole('button', { name: 'Albums' }));
+
+    expect(await screen.findByRole('link', { name: 'Second Album' })).toBeInTheDocument();
+    expect(getAlbumsByTag).toHaveBeenCalledWith('Dream Pop', 48, 0);
   });
 
   it('shuffles all currently loaded tracks for the selected tag', async () => {

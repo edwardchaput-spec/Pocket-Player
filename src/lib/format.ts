@@ -13,3 +13,8 @@ export function formatDate(value: string): string {
   const date = new Date(value);
   return Number.isNaN(date.valueOf()) ? 'Unknown' : date.toLocaleString();
 }
+
+/** `1 track`, `1,204 tracks`. */
+export function countOf(count: number, singular: string, plural = `${singular}s`): string {
+  return `${count.toLocaleString()} ${count === 1 ? singular : plural}`;
+}

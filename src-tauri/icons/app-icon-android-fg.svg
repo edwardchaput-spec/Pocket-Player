@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
+  <!-- Keyline: tauri icon trims this layer for pre-Android 8 icons; this keeps their margin. -->
+  <rect x="85" y="85" width="342" height="342" fill="#E0783A" fill-opacity="0.01"/>
+  <path fill="#1A120B" fill-rule="evenodd" d="M222.1 168.3A13.8 13.8 0 0 1 249.7 168.3V305.7A51.9 51.9 0 1 1 222.1 259.8ZM181.8 305.7a16.0 16.0 0 1 0 32.0 0a16.0 16.0 0 1 0 -32.0 0Z"/>
+  <path fill="#F6EEDF" d="M260.7 177.4A13.2 13.2 0 0 1 280.5 165.9L348.9 205.4A13.2 13.2 0 0 1 348.9 228.3L280.5 267.7A13.2 13.2 0 0 1 260.7 256.3Z"/>
+</svg>

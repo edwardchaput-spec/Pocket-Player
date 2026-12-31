@@ -17,6 +17,7 @@ import {
   previousIndex,
   QueueItem,
   removeQueueItem,
+  queueItem,
   replaceQueue,
   shuffledReplacementQueue,
   shuffledQueue,
@@ -57,6 +58,10 @@ export interface PlaybackState {
   shuffleAndPlay: (tracks: Song[]) => void;
   playNext: (tracks: Song[]) => void;
   append: (tracks: Song[]) => void;
+  /** Keeps the current track and what came before it; replaces the rest. */
+  replaceUpcoming: (tracks: Song[]) => void;
+  /** Mirrors a favourite change into queued copies of the song. */
+  setTrackStarred: (songId: string, starred: boolean) => void;
   next: (reason?: 'manual' | 'ended') => void;
   previous: () => void;
   jumpTo: (index: number) => void;
@@ -202,6 +207,25 @@ export const usePlaybackStore = create<PlaybackState>((set, get) => ({
         ? [...(state.unshuffledQueue ?? state.queue), ...additions]
         : state.unshuffledQueue,
     });
+  },
+  replaceUpcoming: (tracks) => {
+    const state = get();
+    if (state.currentIndex == null) return;
+    set({
+      queue: [...state.queue.slice(0, state.currentIndex + 1), ...tracks.map(queueItem)],
+      shuffleMode: false,
+      unshuffledQueue: null,
+    });
+  },
+  setTrackStarred: (songId, starred) => {
+    const mark = (item: QueueItem): QueueItem =>
+      item.track.id === songId && Boolean(item.track.starred) !== starred
+        ? { ...item, track: { ...item.track, starred: starred ? new Date().toISOString() : null } }
+        : item;
+    set((state) => ({
+      queue: state.queue.map(mark),
+      unshuffledQueue: state.unshuffledQueue?.map(mark) ?? null,
+    }));
   },
   next: (reason = 'manual') => {
     const state = get();

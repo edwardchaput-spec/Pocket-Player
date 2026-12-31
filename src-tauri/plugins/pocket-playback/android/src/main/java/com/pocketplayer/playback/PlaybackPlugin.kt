@@ -1,15 +1,22 @@
 package com.pocketplayer.playback
 
 import android.app.Activity
+import android.app.SearchManager
 import android.content.ComponentName
+import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.MediaStore
 import android.util.Base64
 import android.webkit.WebView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -30,6 +37,7 @@ import org.json.JSONArray
 @InvokeArg
 class SubscribeArgs {
     lateinit var channel: Channel
+    lateinit var profileId: String
 }
 
 @InvokeArg
@@ -46,6 +54,7 @@ class QueueItemArg {
     var artist: String? = null
     var album: String? = null
     var artworkUrl: String? = null
+    var starred: Boolean = false
 }
 
 @InvokeArg
@@ -78,6 +87,24 @@ class RepeatArgs {
 }
 
 @InvokeArg
+class SystemBarsArgs {
+    var light: Boolean = false
+}
+
+@InvokeArg
+class ButtonStateArgs {
+    var songId: String? = null
+    var favourite: Boolean = false
+    var shuffle: Boolean = false
+    var mix: Boolean = false
+}
+
+@InvokeArg
+class ActionFailedArgs {
+    lateinit var action: String
+}
+
+@InvokeArg
 class SpectrumArgs {
     var enabled: Boolean = false
 }
@@ -93,6 +120,8 @@ class PlaybackPlugin(private val activity: Activity) : Plugin(activity) {
     private var controller: MediaController? = null
     private val pending = ArrayDeque<(MediaController) -> Unit>()
     private var channel: Channel? = null
+    private var waker: WebViewWaker? = null
+    private var pendingVoiceQuery: String? = null
     private var spectrumEnabled = false
     private val frequency = ByteArray(SpectrumTap.FFT_SIZE / 2)
     private val waveform = ByteArray(SpectrumTap.FFT_SIZE)
@@ -115,36 +144,41 @@ class PlaybackPlugin(private val activity: Activity) : Plugin(activity) {
                     else -> "playlistChanged"
                 },
             )
-            channel?.send(event)
+            sendAwake(event)
+        }
+
+        /** Saves the position and reports the play when listening stops. */
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            if (!isPlaying) waker?.wake()
         }
 
         override fun onPlayerError(error: PlaybackException) {
             val event = JSObject()
             event.put("type", "error")
             event.put("code", error.errorCodeName)
-            channel?.send(event)
+            sendAwake(event)
         }
     }
 
     private val ticker = object : Runnable {
         override fun run() {
             val active = controller?.isPlaying == true
+            // Frames for a hidden page would only pile up.
+            val drawing = active && spectrumEnabled && waker?.isOnScreen() == true
             if (active) emitState()
-            if (active && spectrumEnabled) emitSpectrum()
-            main.postDelayed(this, if (active && spectrumEnabled) 33L else 500L)
+            if (drawing) emitSpectrum()
+            main.postDelayed(this, if (drawing) 33L else 500L)
         }
     }
 
+    /** For events the webview must act on, even when the app is off screen. */
+    private fun sendAwake(event: JSObject) {
+        waker?.wake()
+        channel?.send(event)
+    }
+
     override fun load(webView: WebView) {
-        PlaybackRegistry.externalQueueListener = { songsJson, startIndex ->
-            main.post {
-                val event = JSObject()
-                event.put("type", "externalQueue")
-                event.put("songs", JSONArray(songsJson))
-                event.put("index", startIndex)
-                channel?.send(event)
-            }
-        }
+        waker = WebViewWaker(activity as? LifecycleOwner, webView)
         val token = SessionToken(activity, ComponentName(activity, PlaybackService::class.java))
         val future = MediaController.Builder(activity, token).buildAsync()
         controllerFuture = future
@@ -159,11 +193,59 @@ class PlaybackPlugin(private val activity: Activity) : Plugin(activity) {
             ContextCompat.getMainExecutor(activity),
         )
         main.post(ticker)
+        main.post { styleSystemBars(light = false) }
+        main.post { resetWidgetOnExit() }
+        takeVoiceRequest(activity.intent)
+    }
+
+    /**
+     * Tauri exits the process as the activity closes, before the service or
+     * [onDestroy] can run. This observer fires first, so the widget is not left
+     * showing a track that has stopped.
+     */
+    private fun resetWidgetOnExit() {
+        (activity as? AppCompatActivity)?.lifecycle?.addObserver(
+            object : DefaultLifecycleObserver {
+                override fun onDestroy(owner: LifecycleOwner) = NowPlayingWidget.show(activity, null)
+            },
+        )
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        takeVoiceRequest(intent)
+    }
+
+    /** "Play … on Pocket Player" from Google Assistant or the car. */
+    private fun takeVoiceRequest(intent: Intent?) {
+        if (intent?.action != MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH) return
+        val query = intent.getStringExtra(SearchManager.QUERY).orEmpty()
+        // Consume it, so recreating the activity does not replay the request.
+        intent.action = null
+        main.post {
+            pendingVoiceQuery = query
+            playPendingVoiceRequest()
+        }
+    }
+
+    /** Waits for a signed-in session and a webview that can adopt the queue. */
+    private fun playPendingVoiceRequest() {
+        val query = pendingVoiceQuery ?: return
+        if (channel == null || PlaybackRegistry.proxyBaseUrl == null) return
+        pendingVoiceQuery = null
+        withController { player ->
+            val request = MediaItem.RequestMetadata.Builder().setSearchQuery(query).build()
+            player.setMediaItem(MediaItem.Builder().setRequestMetadata(request).build())
+            player.prepare()
+            player.play()
+        }
     }
 
     override fun onDestroy(activity: AppCompatActivity) {
         main.removeCallbacks(ticker)
+        waker?.release()
         PlaybackRegistry.externalQueueListener = null
+        PlaybackRegistry.actionListener = null
         controller?.removeListener(listener)
         controllerFuture?.let(MediaController::releaseFuture)
         controller = null
@@ -174,10 +256,35 @@ class PlaybackPlugin(private val activity: Activity) : Plugin(activity) {
     fun subscribe(invoke: Invoke) {
         val args = invoke.parseArgs(SubscribeArgs::class.java)
         main.post {
+            // Before listening, so a queue is only ever handed over once.
+            val queue = PlaybackRegistry.carQueue?.invoke(args.profileId)
             channel = args.channel
+            listenToCar()
+            invoke.resolve(JSObject().apply { queue?.let { put("carQueue", it) } })
             emitState()
+            playPendingVoiceRequest()
         }
-        invoke.resolve()
+    }
+
+    /** From here on the webview, not [CarSession], answers the car. */
+    private fun listenToCar() {
+        PlaybackRegistry.externalQueueListener = { songsJson, startIndex ->
+            main.post {
+                val event = JSObject()
+                event.put("type", "externalQueue")
+                event.put("songs", JSONArray(songsJson))
+                event.put("index", startIndex)
+                sendAwake(event)
+            }
+        }
+        PlaybackRegistry.actionListener = { action ->
+            main.post {
+                val event = JSObject()
+                event.put("type", "action")
+                event.put("action", action)
+                sendAwake(event)
+            }
+        }
     }
 
     @Command
@@ -189,6 +296,9 @@ class PlaybackPlugin(private val activity: Activity) : Plugin(activity) {
             return
         }
         PlaybackRegistry.proxyBaseUrl = args.proxyBaseUrl.trimEnd('/')
+        PlaybackRegistry.favourites.clear()
+        ArtworkProvider.clear(activity)
+        PlaybackRegistry.libraryReadyListener?.invoke()
         invoke.resolve()
     }
 
@@ -208,10 +318,32 @@ class PlaybackPlugin(private val activity: Activity) : Plugin(activity) {
                 return@withController
             }
             val start = args.startIndex.coerceIn(0, items.lastIndex)
-            player.setMediaItems(items, start, args.positionMs.coerceAtLeast(0))
-            player.prepare()
+            if (PlaybackRegistry.replaceAroundCurrent?.invoke(items, start, args.positionMs) != true) {
+                player.setMediaItems(items, start, args.positionMs.coerceAtLeast(0))
+                player.prepare()
+            }
             player.playWhenReady = args.playWhenReady
         }
+        invoke.resolve()
+    }
+
+    /** Reports what the Now Playing buttons should show. */
+    @Command
+    fun setButtonState(invoke: Invoke) {
+        val args = invoke.parseArgs(ButtonStateArgs::class.java)
+        main.post {
+            args.songId?.let { PlaybackRegistry.favourites[it] = args.favourite }
+            PlaybackRegistry.buttons = NowPlayingButtons.State(args.shuffle, args.mix)
+            PlaybackRegistry.buttonsChangedListener?.invoke()
+        }
+        invoke.resolve()
+    }
+
+    /** Tells the car that a button press could not be completed. */
+    @Command
+    fun actionFailed(invoke: Invoke) {
+        val args = invoke.parseArgs(ActionFailedArgs::class.java)
+        main.post { PlaybackRegistry.actionFailedListener?.invoke(NowPlayingButtons.fullName(args.action)) }
         invoke.resolve()
     }
 
@@ -255,6 +387,32 @@ class PlaybackPlugin(private val activity: Activity) : Plugin(activity) {
         val args = invoke.parseArgs(VolumeArgs::class.java)
         withController { it.volume = args.volume.coerceIn(0f, 1f) }
         invoke.resolve()
+    }
+
+    /**
+     * The bars follow the app's own theme, which can differ from the system's:
+     * the generated activity would otherwise draw black icons on a dark app.
+     */
+    @Command
+    fun setSystemBars(invoke: Invoke) {
+        val args = invoke.parseArgs(SystemBarsArgs::class.java)
+        main.post { styleSystemBars(args.light) }
+        invoke.resolve()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun styleSystemBars(light: Boolean) {
+        // Older versions cannot draw dark navigation icons; keep their scrim.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val window = activity.window
+        window.navigationBarColor = android.graphics.Color.TRANSPARENT
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isNavigationBarContrastEnforced = false
+        }
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = light
+            isAppearanceLightNavigationBars = light
+        }
     }
 
     @Command
@@ -327,9 +485,20 @@ class PlaybackPlugin(private val activity: Activity) : Plugin(activity) {
         target.send(event)
     }
 
+    /** Media surfaces get a `content://` URI, not the proxy's address and token. */
+    private fun artworkUri(url: String): Uri? {
+        val base = PlaybackRegistry.proxyBaseUrl ?: return null
+        if (!url.startsWith("$base/cover/")) return null
+        val coverId = Uri.parse(url).lastPathSegment ?: return null
+        return ArtworkProvider.uri(activity, coverId, ArtworkProvider.PLAYER_SIZE)
+    }
+
     private fun QueueItemArg.toMediaItem(): MediaItem {
         val uri = Uri.parse(url)
-        val extras = Bundle().apply { putString(AutoLibrary.SONG_ID_EXTRA, songId) }
+        val extras = Bundle().apply {
+            putString(AutoLibrary.SONG_ID_EXTRA, songId)
+            putBoolean(AutoLibrary.STARRED_EXTRA, starred)
+        }
         return MediaItem.Builder()
             .setMediaId(mediaId)
             .setUri(uri)
@@ -339,7 +508,7 @@ class PlaybackPlugin(private val activity: Activity) : Plugin(activity) {
                     .setTitle(title)
                     .setArtist(artist)
                     .setAlbumTitle(album)
-                    .setArtworkUri(artworkUrl?.let(Uri::parse))
+                    .setArtworkUri(artworkUrl?.let(::artworkUri))
                     .setIsBrowsable(false)
                     .setIsPlayable(true)
                     .setExtras(extras)

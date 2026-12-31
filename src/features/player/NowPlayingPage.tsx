@@ -3,8 +3,10 @@ import { Link } from 'react-router-dom';
 
 import { Artwork } from '../../components/Artwork';
 import { EmptyState, ErrorState } from '../../components/AsyncState';
+import { Icon } from '../../components/Icon';
 import { FavoriteButton, RatingControl } from '../../components/LibraryActions';
 import { AlbumLink, ArtistLink, TrackTagLinks } from '../../components/LibraryLinks';
+import { openPlaylistPicker } from '../../components/trackSheetStore';
 import { formatDuration } from '../../lib/format';
 import { getLyrics } from '../../lib/tauri/library';
 import { Session } from '../../lib/tauri/types';
@@ -91,7 +93,7 @@ export function NowPlayingPage({ session }: { session: Session }) {
               ⤨
             </button>
             <button type="button" aria-label="Previous track" onClick={() => state.previous()}>
-              ⏮
+              <Icon name="previous" />
             </button>
             <button
               type="button"
@@ -99,10 +101,10 @@ export function NowPlayingPage({ session }: { session: Session }) {
               aria-label={playbackActive ? 'Pause' : 'Play'}
               onClick={() => (playbackActive ? transport.pause() : transport.play())}
             >
-              {playbackActive ? 'Ⅱ' : '▶'}
+              <Icon name={playbackActive ? 'pause' : 'play'} />
             </button>
             <button type="button" aria-label="Next track" onClick={() => state.next('manual')}>
-              ⏭
+              <Icon name="next" />
             </button>
             <button
               type="button"
@@ -115,11 +117,20 @@ export function NowPlayingPage({ session }: { session: Session }) {
           </div>
           <div className="now-playing-actions">
             <FavoriteButton
+              // Follows track changes and favourites set from the car.
+              key={`${track.id}:${Boolean(track.starred)}`}
               id={track.id}
               itemType="song"
               starred={track.starred}
               label={track.title}
             />
+            <button
+              className="secondary-button"
+              type="button"
+              onClick={() => openPlaylistPicker([track], track.title)}
+            >
+              Add to playlist
+            </button>
             <RatingControl id={track.id} value={track.userRating} />
             <Link className="secondary-button" to="/visualizer">
               Visualiser

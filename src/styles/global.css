@@ -1389,37 +1389,6 @@ input[type='range'] {
   gap: 2px;
   align-items: center;
 }
-.playlist-picker {
-  position: relative;
-}
-.playlist-picker-menu {
-  position: absolute;
-  z-index: 8;
-  top: 36px;
-  right: 0;
-  width: 220px;
-  max-height: 260px;
-  display: grid;
-  gap: 2px;
-  padding: var(--space-2);
-  overflow-y: auto;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--surface-raised);
-  box-shadow: 0 14px 35px #0009;
-}
-.playlist-picker-menu button {
-  width: 100%;
-  height: auto;
-  min-height: 36px;
-  padding: var(--space-2);
-  border-radius: var(--radius-sm);
-  text-align: left;
-}
-.playlist-picker-menu small {
-  padding: var(--space-2);
-  color: var(--text-muted);
-}
 .is-active,
 .icon-button.is-active,
 .player-controls .is-active {
@@ -2922,5 +2891,501 @@ input[type='range'] {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+}
+/*
+ * Phone page layouts: one title per page, full-width content, and controls
+ * sized for thumbs. Kept last so it wins over the desktop component rules.
+ */
+.settings-steps {
+  display: grid;
+  gap: var(--space-2);
+  padding-left: var(--space-5);
+  line-height: 1.5;
+}
+.player-controls button,
+.now-playing-transport button,
+.queue-actions button,
+.playlist-editor li button {
+  display: grid;
+  place-items: center;
+}
+.player-track strong {
+  display: block;
+}
+.player-controls button .icon {
+  width: 18px;
+  height: 18px;
+}
+.now-playing-transport .icon {
+  width: 26px;
+  height: 26px;
+}
+.now-playing-transport .now-playing-play .icon {
+  width: 32px;
+  height: 32px;
+}
+.queue-actions .icon,
+.playlist-editor li .icon {
+  width: 18px;
+  height: 18px;
+}
+.queue-position .icon {
+  width: 14px;
+  height: 14px;
+  color: var(--accent-strong);
+}
+@media (max-width: 599px) {
+  /* No reserved gap when nothing is loaded or Now Playing shows the controls. */
+  html:not(:has(.player-bar)),
+  html:has(.now-playing-page) {
+    --player-height: 0px;
+  }
+  html:has(.now-playing-page) .player-bar {
+    display: none;
+  }
+  .workspace-header {
+    min-height: 56px;
+    gap: var(--space-2);
+    padding-block: calc(4px + env(safe-area-inset-top)) 4px;
+  }
+  .workspace-header:not(.is-search) .global-search {
+    display: none;
+  }
+  .workspace-header:not(.is-search) .workspace-context {
+    display: grid;
+  }
+  .workspace-context span {
+    display: none;
+  }
+  .workspace-context strong {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 1.3rem;
+    font-weight: 600;
+  }
+  .back-button {
+    margin-left: -12px;
+    border-color: transparent;
+    background: transparent;
+  }
+  .page-content,
+  [data-density='compact'] .page-content {
+    padding-top: var(--space-4);
+    padding-bottom: var(--space-5);
+  }
+  .page-header,
+  [data-density='compact'] .page-header {
+    gap: var(--space-3);
+    margin-bottom: var(--space-4);
+  }
+  .page-header > p,
+  .detail-heading .eyebrow,
+  .album-hero .eyebrow,
+  .now-playing-meta .eyebrow {
+    display: none;
+  }
+  /* The app bar already shows these titles; keep them for screen readers. */
+  .is-titled .page-header > div:first-child:has(> h1),
+  .is-titled .page-header > h1,
+  .search-page .page-header > div:first-child {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .is-titled .page-header:not(:has(> :nth-child(2))),
+  .is-titled .page-header:has(> p:last-child) {
+    margin: 0;
+  }
+  .search-page .page-header > p {
+    display: block;
+    margin: 0;
+    color: var(--text-muted);
+  }
+
+  .button-row {
+    gap: var(--space-2);
+  }
+  .global-search .search-clear {
+    right: 0;
+    width: 48px;
+    height: 48px;
+    font-size: 1.3rem;
+  }
+  .mix-build-button,
+  .custom-colour-heading .secondary-button,
+  .button-row .primary-button,
+  .button-row .secondary-button,
+  .button-row .danger-button,
+  .now-playing-actions .secondary-button,
+  .home-mix-card .primary-button {
+    min-height: 48px;
+    padding: 0 14px;
+  }
+  /* Keeps Play, Shuffle, Add songs and Edit on one row. */
+  .detail-heading .button-row > button {
+    padding: 0 10px;
+  }
+  .button-row .icon-button,
+  .now-playing-actions .icon-button {
+    width: 48px;
+    height: 48px;
+    font-size: 1.3rem;
+  }
+  .rating-select {
+    min-height: 48px;
+    padding: 0 var(--space-2);
+  }
+  /* 16px stops the webview zooming in when a field gets focus. */
+  .page-content input:not([type='checkbox'], [type='range'], [type='color'], .title-input),
+  .page-content select {
+    min-height: 48px;
+    font-size: 1rem;
+  }
+
+  /* Home: each album section is one swipeable row. */
+  .home-sections {
+    gap: var(--space-5);
+  }
+  .home-section {
+    min-width: 0;
+  }
+  .home-section > header {
+    margin-bottom: var(--space-2);
+  }
+  .home-section > header h2 {
+    font-size: 1.2rem;
+  }
+  .home-section > header a {
+    min-height: 48px;
+    display: flex;
+    align-items: center;
+    padding-left: var(--space-4);
+  }
+  .home-section .album-grid {
+    grid-auto-columns: 140px;
+    grid-auto-flow: column;
+    grid-template-columns: none;
+    gap: var(--space-2);
+    margin-inline: -16px;
+    padding-inline: 10px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  .home-mix-card {
+    gap: var(--space-3);
+    margin: 0;
+    padding: var(--space-4);
+  }
+  .home-mix-card .eyebrow,
+  .home-mix-card p:last-child {
+    display: none;
+  }
+  .home-mix-card h2 {
+    margin: 0;
+    font-size: 1.3rem;
+  }
+
+  .album-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+  }
+  .album-card {
+    padding: 6px;
+  }
+
+  /* Album and playlist headers. */
+  .album-hero {
+    grid-template-columns: 112px minmax(0, 1fr);
+    gap: var(--space-4);
+    align-items: center;
+    margin-bottom: var(--space-4);
+  }
+  .album-hero > div:not(.skeleton) {
+    display: contents;
+  }
+  .album-hero-art {
+    grid-row: 1 / span 3;
+    align-self: start;
+  }
+  .album-hero h1,
+  .album-hero .album-artist,
+  .album-hero .muted {
+    grid-column: 2;
+    margin: 0;
+  }
+  .album-hero {
+    row-gap: var(--space-1);
+  }
+  .album-hero h1 {
+    font-size: 1.35rem;
+    overflow-wrap: anywhere;
+  }
+  .album-hero .album-artist {
+    font-size: 1rem;
+  }
+  .album-hero .muted {
+    font-size: 0.85rem;
+  }
+  .album-hero .muted a {
+    color: inherit;
+  }
+  .album-hero .button-row {
+    grid-column: 1 / -1;
+    margin-top: var(--space-3);
+  }
+  .album-hero .primary-button {
+    margin-top: 0;
+  }
+  .detail-heading {
+    gap: var(--space-3);
+    margin-bottom: var(--space-4);
+  }
+  .detail-heading h1 {
+    margin-bottom: var(--space-1);
+    font-size: 1.6rem;
+    overflow-wrap: anywhere;
+  }
+  .detail-heading p {
+    margin-bottom: 0;
+  }
+  .title-input {
+    width: 100%;
+    min-height: 48px;
+    padding: 0 var(--space-3);
+    border: 1px solid var(--border);
+    background: var(--surface-raised);
+    font-size: 1.15rem;
+    letter-spacing: 0;
+  }
+  .create-playlist label {
+    min-width: 0;
+    flex: 1;
+  }
+  .create-playlist input,
+  .inline-search,
+  .inline-search input,
+  .inline-select select {
+    width: 100%;
+  }
+  .create-playlist .primary-button {
+    min-height: 48px;
+  }
+  .playlist-editor {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+  .playlist-editor li {
+    gap: var(--space-2);
+  }
+  .playlist-editor li > span:first-child {
+    overflow-wrap: anywhere;
+  }
+  .playlist-editor li > span:last-child {
+    flex: 0 0 auto;
+    gap: 0;
+  }
+  .playlist-editor li button,
+  .queue-actions button {
+    width: 44px;
+    height: 48px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  /* Browse lists become plain full-width rows. */
+  .artist-grid,
+  .genre-grid,
+  .playlist-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .artist-card,
+  .genre-card,
+  .playlist-card,
+  [data-density='compact'] :is(.artist-card, .genre-card, .playlist-card) {
+    min-height: 64px;
+    padding: var(--space-2) 0;
+    border-width: 0 0 1px;
+    border-radius: 0;
+    background: transparent;
+  }
+  .artist-card {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr);
+    column-gap: var(--space-3);
+  }
+  .artist-card > span {
+    grid-row: 1 / span 2;
+  }
+  .artist-card > strong {
+    align-self: end;
+  }
+  .artist-card > small {
+    align-self: start;
+    margin-top: 0;
+  }
+  .artist-card > span,
+  .playlist-card > span {
+    width: 40px;
+    height: 40px;
+  }
+  .playlist-card > div {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .playlist-card p {
+    margin: 2px 0 0;
+    overflow: hidden;
+    color: var(--text-muted);
+    font-size: 0.8rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Tracks: search first, then the two filters side by side. */
+  .tracks-toolbar,
+  [data-density='compact'] .tracks-toolbar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+    margin-bottom: var(--space-3);
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+  .tracks-toolbar label:first-child,
+  .tracks-toolbar .sort-direction {
+    grid-column: 1 / -1;
+  }
+  .tracks-toolbar label:first-child > span {
+    display: none;
+  }
+  .tracks-toolbar :is(input, select) {
+    width: 100%;
+    min-width: 0;
+  }
+  .tracks-toolbar .sort-direction {
+    min-height: 44px;
+  }
+  .index-summary {
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+  .index-summary span {
+    order: 3;
+    width: 100%;
+  }
+  .index-summary button {
+    min-height: 48px;
+    flex: 1 1 0;
+    padding: 0 var(--space-2);
+  }
+
+  /* Queue. */
+  .queue-list {
+    margin: 0;
+    border: 0;
+    background: transparent;
+  }
+  .queue-list li {
+    gap: 0;
+    padding: var(--space-1) 0;
+  }
+  .queue-main {
+    width: 100%;
+    min-height: 44px;
+    grid-template-columns: 28px minmax(0, 1fr) auto;
+  }
+  .queue-metadata {
+    margin-left: 48px;
+  }
+  .queue-actions {
+    gap: 0;
+  }
+
+  /* The whole mini player opens Now Playing, except the transport buttons. */
+  .player-track > div > a::after {
+    position: absolute;
+    inset: 0;
+    content: '';
+  }
+  .player-metadata-links {
+    pointer-events: none;
+  }
+  .player-center {
+    position: relative;
+    z-index: 1;
+  }
+  .player-controls button .icon {
+    width: 22px;
+    height: 22px;
+  }
+
+  /* Now Playing fits one screen, with lyrics below. */
+  .now-playing-layout {
+    gap: var(--space-5);
+  }
+  .now-playing-hero {
+    gap: var(--space-3);
+  }
+  .now-playing-cover {
+    width: min(100%, 340px, 36dvh);
+  }
+  .now-playing-meta h1 {
+    display: -webkit-box;
+    overflow: hidden;
+    font-size: 1.35rem;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+  .now-playing-progress input {
+    min-height: 32px;
+  }
+
+  .settings-card {
+    padding: var(--space-4);
+  }
+  .settings-card dl {
+    margin: var(--space-4) 0;
+  }
+  .settings-card dl div {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+  .checkbox-row {
+    min-height: 48px;
+    margin: 0;
+  }
+  .settings-order-list .button-row {
+    flex-wrap: nowrap;
+  }
+  .top-tracks {
+    padding-left: var(--space-4);
+  }
+  .top-tracks li > span:first-child {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .top-tracks li > span:last-child {
+    flex: 0 0 auto;
+    font-size: 0.8rem;
+  }
+  .mix-builder {
+    grid-template-columns: minmax(0, 1fr);
+    padding: var(--space-4);
+  }
+  .mix-results > header {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .mix-reasons {
+    display: none;
   }
 }

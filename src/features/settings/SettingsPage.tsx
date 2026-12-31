@@ -235,6 +235,25 @@ export function SettingsPage({ session, onLogout }: { session: Session; onLogout
           </button>
         </div>
       </section>
+      {session.platform === 'android' && (
+        <section className="settings-card">
+          <h2>Android Auto</h2>
+          <p className="muted">
+            Android Auto hides apps that were not installed from Google Play. To show Pocket Player
+            in the car, change these once on this phone:
+          </p>
+          <ol className="settings-steps">
+            <li>Open phone Settings, search for “Android Auto”, and open it.</li>
+            <li>Scroll down and tap Version until it offers developer settings, then accept.</li>
+            <li>Tap the ⋮ menu, open Developer settings, and turn on Unknown sources.</li>
+            <li>Back in Android Auto, open Customise launcher and tick Pocket Player.</li>
+            <li>Disconnect and reconnect the phone to the car.</li>
+          </ol>
+          <p className="muted">
+            Open Pocket Player once before driving so the car can load your library.
+          </p>
+        </section>
+      )}
       <section className="settings-card settings-preferences">
         <h2>Appearance and visualiser</h2>
         <div className="preference-grid">
@@ -321,14 +340,16 @@ export function SettingsPage({ session, onLogout }: { session: Session; onLogout
             />
             Track-change notifications
           </label>
-          <label className="checkbox-row">
-            <input
-              type="checkbox"
-              checked={player.closeToTray}
-              onChange={(event) => player.setCloseToTray(event.target.checked)}
-            />
-            Keep playing in the tray when the main window closes
-          </label>
+          {session.platform !== 'android' && (
+            <label className="checkbox-row">
+              <input
+                type="checkbox"
+                checked={player.closeToTray}
+                onChange={(event) => player.setCloseToTray(event.target.checked)}
+              />
+              Keep playing in the tray when the main window closes
+            </label>
+          )}
         </div>
       </section>
       <section className="settings-card">

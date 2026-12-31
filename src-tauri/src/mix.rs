@@ -55,6 +55,25 @@ pub struct MixInput {
     pub random_seed: Option<String>,
 }
 
+impl MixInput {
+    /// A recipe with the builder's default settings.
+    pub fn for_recipe(recipe: &str, length: usize) -> Self {
+        Self {
+            recipe: recipe.to_owned(),
+            seed_track_id: None,
+            seed_artist_id: None,
+            genre: None,
+            year: None,
+            length,
+            adventure: default_adventure(),
+            excluded_genres: Vec::new(),
+            excluded_tags: Vec::new(),
+            include_audiobooks: false,
+            random_seed: None,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MixResult {
